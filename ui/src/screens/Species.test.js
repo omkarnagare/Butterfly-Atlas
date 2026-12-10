@@ -632,6 +632,61 @@ test('a placed custom species deleted goes to its genus, the last link of its ch
   await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/A44'));
 });
 
+/**
+ * Deletes the custom species U3 whose path is `path`; after the delete each crumb reads as `after[id]` (a TaxonDetail
+ * part), or is gone (404) when missing.
+ */
+async function deleteWith(path, after) {
+  getTaxon.mockImplementation(async (id) => {
+    if (id === 'U3') return custom({ path });
+    if (after[id]) return { id, rank: 'x', name: id, path: [], species: { got: 0, total: 0 }, active: true, ...after[id] };
+    throw Object.assign(new Error('No such taxon.'), { code: 'not_found', status: 404 });
+  });
+  getDeleted.mockResolvedValue([]);
+  deleteCustomSpecies.mockResolvedValue(null);
+  render(Species, { id: 'U3' });
+  await screen.findByRole('heading', { level: 1, name: 'Neptis sankara' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Edit…' }));
+  await fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+  await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete Neptis sankara?' })).getByRole('button', { name: 'Delete' }));
+}
+const crumbOf = (id, rank, name) => ({ id, rank, name, common: null });
+
+test('the last species of a custom genus deleted (the genus goes with it): on to the nearest link still there', async () => {
+  window.location.hash = '#/species/U3';
+  await deleteWith(
+    [crumbOf('G:butterflies', 'group', 'Butterflies'), crumbOf('A1', 'family', 'Nymphalidae'), crumbOf('A40', 'subfamily', 'Limenitidinae'), crumbOf('U7', 'genus', 'Athymodes')],
+    { 'G:butterflies': { rank: 'group', species: { got: 0, total: 9 } }, A1: { rank: 'family', species: { got: 0, total: 9 } }, A40: { rank: 'subfamily', species: { got: 0, total: 3 } } },
+  );
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/A40'));
+  expect(getTaxon).toHaveBeenCalledWith('U7');
+});
+
+test('the last species under Custom additions deleted (now hidden): on to the group', async () => {
+  window.location.hash = '#/species/U3';
+  await deleteWith(
+    [crumbOf('G:butterflies', 'group', 'Butterflies'), crumbOf('U:butterflies', 'additions', 'Custom additions')],
+    { 'G:butterflies': { rank: 'group', species: { got: 0, total: 9 } } },
+  );
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore'));
+});
+
+test('the last custom species in a genus no longer in the list deleted: that genus (empty now) is passed over', async () => {
+  window.location.hash = '#/species/U3';
+  await deleteWith(
+    [crumbOf('G:butterflies', 'group', 'Butterflies'), crumbOf('A1', 'family', 'Nymphalidae'), crumbOf('A60', 'genus', 'Athyma')],
+    { 'G:butterflies': { rank: 'group', species: { got: 0, total: 9 } }, A1: { rank: 'family', species: { got: 0, total: 9 } },
+      A60: { rank: 'genus', active: false, species: { got: 0, total: 0 } } },
+  );
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/A1'));
+});
+
+test('when no link can be read after a delete, it goes to the top of Explore', async () => {
+  window.location.hash = '#/species/U3';
+  await deleteWith([crumbOf('G:butterflies', 'group', 'Butterflies'), crumbOf('A44', 'genus', 'Neptis')], {});
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore'));
+});
+
 const agenor = [
   { id: 'G:butterflies', rank: 'group', name: 'Butterflies', common: null },
   { id: 'A2', rank: 'family', name: 'Papilionidae', common: null },

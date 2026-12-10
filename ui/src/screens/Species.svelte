@@ -169,10 +169,27 @@
     showToast(detail.name === before ? 'Changes saved.' : `Renamed to ${detail.name}.`);
   }
 
-  // A custom species deleted: on to the last link of its chain (its genus; Custom additions before it was placed).
-  function deleted() {
+  /**
+   * A custom species deleted: on to the nearest link of its chain that is still there, read again from the last one up.
+   * The delete can take its genus with it (a custom genus left empty), leave it empty and hidden (a genus no longer in
+   * the list), or hide an emptied Custom additions; a link that can't be read, or holds no species now, is passed over
+   * (the group always counts). None left: the top of Explore.
+   */
+  async function deleted() {
     showToast(`${title} deleted.`);
-    window.location.hash = hrefFor(taxon.path.at(-1) ?? { id: 'G:butterflies', rank: 'group' });
+    const from = taxon.path;
+    for (const crumb of [...from].reverse()) {
+      try {
+        const now = await getTaxon(crumb.id);
+        if (now.rank === 'group' || crumb.rank === 'group' || now.species?.total > 0) {
+          window.location.hash = hrefFor(crumb);
+          return;
+        }
+      } catch {
+        // gone or hidden: try the link above
+      }
+    }
+    window.location.hash = '#/explore';
   }
 
   // A subspecies' link chain ends with its species (worked out by the server, contract §5).
