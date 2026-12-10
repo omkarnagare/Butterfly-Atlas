@@ -46,6 +46,7 @@ class FilterApiTest {
     void stop() {
         server.close();
         services.thumbnails().close();
+        services.placeNotes().close(); // Delete these makes it read the library again (Windows can't delete an open file)
         http.close();
     }
 
@@ -195,6 +196,7 @@ class FilterApiTest {
     void theFilterNeedsALibrary() throws Exception {
         server.close();
         services.thumbnails().close();
+        services.placeNotes().close();
         services = TestServices.unconfigured(home.resolve("other"));
         server = AtlasServer.start(0, services);
 
