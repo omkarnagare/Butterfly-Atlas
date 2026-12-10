@@ -622,6 +622,11 @@ public final class SmokeTest {
             http.call("POST /api/custom-matches/{customId}/decline", "/api/custom-matches/none/decline", "{\"officialId\":\"none\"}", null);
             http.call("GET /api/place-update", "/api/place-update", null, null);
             http.call("POST /api/place-update/dismiss", "/api/place-update/dismiss", "{}", null);
+            // the placement of custom species: a new library has nothing under Custom additions
+            Json placement = Json.parse(http.call("GET /api/placement", "/api/placement", null, 200).text());
+            expect("none".equals(placement.str("state")), "a new library says its placement is " + placement.str("state"));
+            http.call("POST /api/placement/apply", "/api/placement/apply", "{\"genera\":[]}", 409);
+            http.call("POST /api/placement/later", "/api/placement/later", "{}", 204);
 
             // tags
             Resp tag = http.call("POST /api/tags", "/api/tags", "{\"label\":\"smoke_tag\"}", null);

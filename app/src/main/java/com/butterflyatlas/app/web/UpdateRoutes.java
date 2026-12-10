@@ -22,6 +22,10 @@ final class UpdateRoutes {
     record Splits(List<UpdateViews.SplitBrief> splits) {
     }
 
+    /** {@code POST /api/placement/apply}'s body: where each new genus goes. */
+    record PlaceRequest(List<Updates.GenusPlace> genera) {
+    }
+
     record Matches(List<UpdateViews.Match> matches) {
     }
 
@@ -51,6 +55,17 @@ final class UpdateRoutes {
         });
         app.post("/api/update/dismiss", ctx -> {
             updates.dismiss();
+            ctx.status(204);
+        });
+        app.get("/api/placement", ctx -> ctx.json(updates.placement()));
+        app.post("/api/placement/apply", ctx -> {
+            PlaceRequest r = Json.body(ctx, PlaceRequest.class);
+            UpdateViews.Update update = updates.place(r.genera());
+            ctx.status(202);
+            ctx.json(update);
+        });
+        app.post("/api/placement/later", ctx -> {
+            updates.placeLater();
             ctx.status(204);
         });
         app.get("/api/splits", ctx -> ctx.json(new Splits(splits.splits())));

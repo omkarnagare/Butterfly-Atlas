@@ -406,7 +406,7 @@ class PhotoApiTest {
     void statusReportsTheRescanAndPreviews() throws Exception {
         assertThat(get("api/status").toString()).isEqualTo("{\"rescanning\":false,\"rescan\":null,"
                 + "\"previews\":{\"pending\":0,\"done\":0},\"deletedCount\":0,\"processing\":null,\"import\":null,\"stoppedImports\":[],"
-                + "\"export\":null,\"taxonomyUpdate\":null,\"splitsToSort\":0,\"customMatches\":0,\"library\":null,\"placeUpdate\":null,\"backup\":null,\"heic\":{\"state\":\"checking\",\"decoder\":null,"
+                + "\"export\":null,\"taxonomyUpdate\":null,\"splitsToSort\":0,\"customMatches\":0,\"placement\":{\"pending\":false,\"later\":false,\"species\":0},\"library\":null,\"placeUpdate\":null,\"backup\":null,\"heic\":{\"state\":\"checking\",\"decoder\":null,"
                 + "\"system\":\"" + com.butterflyatlas.app.photos.HeicStatus.current().system() + "\",\"reason\":null},\"rescanLeft\":[],\"libraryVersion\":0,\"theme\":\"device\",\"changing\":null,\"libraryMoved\":null,\"publish\":null,\"openedElsewhere\":null,\"syncNote\":null}");
         Path copied = home.resolve("Atlas/images/Copied [A5]/mine.jpg");
         Files.createDirectories(copied.getParent());
@@ -421,7 +421,7 @@ class PhotoApiTest {
         assertThat(get("api/status").toString()).isEqualTo("{\"rescanning\":false,"
                 + "\"rescan\":{\"checked\":1,\"total\":1,\"added\":1,\"removed\":0,\"updated\":0,\"finishedAt\":\"2026-10-09T08:00:00Z\"},"
                 + "\"previews\":{\"pending\":0,\"done\":0},\"deletedCount\":0,\"processing\":null,\"import\":null,\"stoppedImports\":[],"
-                + "\"export\":null,\"taxonomyUpdate\":null,\"splitsToSort\":0,\"customMatches\":0,\"library\":null,\"placeUpdate\":null,\"backup\":null,\"heic\":{\"state\":\"checking\",\"decoder\":null,"
+                + "\"export\":null,\"taxonomyUpdate\":null,\"splitsToSort\":0,\"customMatches\":0,\"placement\":{\"pending\":false,\"later\":false,\"species\":0},\"library\":null,\"placeUpdate\":null,\"backup\":null,\"heic\":{\"state\":\"checking\",\"decoder\":null,"
                 + "\"system\":\"" + com.butterflyatlas.app.photos.HeicStatus.current().system() + "\",\"reason\":null},\"rescanLeft\":[],\"libraryVersion\":0,\"theme\":\"device\",\"changing\":null,\"libraryMoved\":null,\"publish\":null,\"openedElsewhere\":null,\"syncNote\":null}");
     }
 

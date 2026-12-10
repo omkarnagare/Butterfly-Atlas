@@ -193,7 +193,8 @@ class UpdatesApplyTest {
                         + "\"common\":\"Plain Tiger\",\"family\":\"Nymphalidae\",\"photos\":3,\"version\":\"2026-02-01\","
                         + "\"targets\":[{\"id\":\"A5\",\"name\":\"Danaus chrysippus\",\"common\":\"Plain Tiger\"},"
                         + "{\"id\":\"A16\",\"name\":\"Danaus petilia\",\"common\":null}]}],\"splitsMerged\":[],"
-                        + "\"matches\":[],\"notes\":[]}");
+                        + "\"matches\":[],\"notes\":[]"
+                        + ",\"placed\":null,\"genusGone\":[],\"foldedIn\":[],\"genusClash\":[],\"subspeciesToRename\":[]}");
         assertThat(f.rows("SELECT step_version, COUNT(*) FROM taxonomy_move GROUP BY step_version ORDER BY step_version"))
                 .containsExactly("2026-02-01|5", "2026-03-01|3");
         assertThat(f.rows("SELECT total, done FROM taxonomy_update")).containsExactly("8|8");

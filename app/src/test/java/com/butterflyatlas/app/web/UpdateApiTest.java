@@ -171,7 +171,8 @@ class UpdateApiTest {
         assertThat(done.get("progress").isNull()).isTrue();
         JsonNode result = done.get("result");
         assertThat(fields(result)).containsExactly("from", "to", "photos", "moved", "keptFolders", "notRemoved", "leftBehind",
-                "splits", "splitsMerged", "matches", "notes", "finishedAt");
+                "splits", "splitsMerged", "matches", "notes", "finishedAt", "placed", "genusGone", "foldedIn", "genusClash",
+                "subspeciesToRename");
         assertThat(result.get("notes").toString()).isEqualTo("[]");
         assertThat(done.get("last")).isEqualTo(result);
         assertThat(result.get("photos").asInt()).isEqualTo(5);
