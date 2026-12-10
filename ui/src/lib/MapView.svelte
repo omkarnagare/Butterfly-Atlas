@@ -9,7 +9,8 @@
 
   /**
    * Zoomable circle packing of the whole tree (docs/PLAN.md §8a, prototype drawMap). Filled circles
-   * are photographed species, dashed ones are still to find. Only the focused level is labelled.
+   * are photographed species, dashed ones are still to find; custom species and custom genera (`source` manual) carry a
+   * dotted ink ring and say "custom" in their titles. Only the focused level is labelled.
    */
   let { focusId, onFocus = () => {} } = $props();
 
@@ -94,6 +95,7 @@
   let labels = $derived((focus?.children ?? []).filter((d) => d.r * (SIZE / (focus.r * 2)) >= 14));
   const label = (d) => (d.rank === 'species' ? d.common || d.name : d.name);
   const title = (d) => `${d.rank === 'species' && d.common ? `${d.common} (${d.name})` : d.name}`
+    + (d.source === 'manual' ? ' · custom' : '')
     + (d.rank === 'species'
       ? ` · ${d.species.got > 0 ? 'photographed' : 'not yet photographed'}`
       : ` · ${d.species.got} of ${d.species.total} photographed`);
@@ -111,7 +113,7 @@
       <g transform="translate({SIZE / 2} {SIZE / 2}) scale({k}) translate({-view[0]} {-view[1]})">
         {#each nodes as d (d.data.id)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <circle class="c r-{d.data.rank}" class:got={d.data.rank === 'species' && d.data.species.got > 0}
+          <circle class="c r-{d.data.rank}" class:got={d.data.rank === 'species' && d.data.species.got > 0} class:custom={d.data.source === 'manual'}
                   data-id={d.data.id} cx={d.x} cy={d.y} r={d.r}
                   style:--fam={d.data.family ? famColor(d.data.family) : null}
                   onclick={(e) => onCircle(e, d)}><title>{title(d.data)}</title></circle>

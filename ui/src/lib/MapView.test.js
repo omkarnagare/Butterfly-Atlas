@@ -73,3 +73,24 @@ test('clicking the focused circle zooms back out', async () => {
 
   expect(onFocus).toHaveBeenCalledWith(expect.objectContaining({ id: 'G:butterflies' }));
 });
+
+test('custom species and custom genera are marked: their circles carry the custom mark, and their titles say so', async () => {
+  getTree.mockResolvedValue({
+    ...tree,
+    children: [{
+      ...tree.children[0],
+      children: [
+        species('A5', 'Danaus chrysippus', 'Plain Tiger', 1),
+        { id: 'U7', rank: 'genus', name: 'Athymodes', common: null, family: 'Nymphalidae', source: 'manual', species: { got: 1, total: 1 },
+          children: [{ ...species('U8', 'Athymodes nana', null, 1), source: 'manual' }] },
+      ],
+    }],
+  });
+  const { container } = render(MapView, { focusId: 'A1' });
+  await screen.findByRole('img', { name: /Map of the butterfly tree/ });
+
+  expect([...container.querySelectorAll('circle.custom')].map((c) => c.dataset.id)).toEqual(['U7', 'U8']);
+  expect(container.querySelector('circle[data-id="U8"] title').textContent).toBe('Athymodes nana · custom · photographed');
+  expect(container.querySelector('circle[data-id="U7"] title').textContent).toBe('Athymodes · custom · 1 of 1 photographed');
+  expect(container.querySelector('circle[data-id="A5"] title').textContent).toBe('Plain Tiger (Danaus chrysippus) · photographed');
+});
