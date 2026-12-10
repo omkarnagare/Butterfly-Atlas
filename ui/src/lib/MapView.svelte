@@ -10,7 +10,7 @@
   /**
    * Zoomable circle packing of the whole tree (docs/PLAN.md §8a, prototype drawMap). Filled circles
    * are photographed species, dashed ones are still to find; custom species and custom genera (`source` manual) carry a
-   * dotted ink ring and say "custom" in their titles. Only the focused level is labelled.
+   * second, outer ring in the accent colour (drawn beside the circle, taking no clicks) and say "custom" in their titles. Only the focused level is labelled.
    */
   let { focusId, onFocus = () => {} } = $props();
 
@@ -117,6 +117,10 @@
                   data-id={d.data.id} cx={d.x} cy={d.y} r={d.r}
                   style:--fam={d.data.family ? famColor(d.data.family) : null}
                   onclick={(e) => onCircle(e, d)}><title>{title(d.data)}</title></circle>
+          {#if d.data.source === 'manual'}
+            <!-- 2.5 screen pixels outside the circle at any zoom -->
+            <circle class="cmark" data-for={d.data.id} cx={d.x} cy={d.y} r={d.r + 2.5 / k} aria-hidden="true"></circle>
+          {/if}
         {/each}
       </g>
       {#each labels as d (d.data.id)}
