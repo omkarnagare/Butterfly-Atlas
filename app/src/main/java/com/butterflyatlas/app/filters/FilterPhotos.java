@@ -138,7 +138,7 @@ final class FilterPhotos {
             Taxon t = species.get(row.key().taxonId());
             Taxa.Names line = taxa.names(t);
             photos.add(new ExportPhoto(row.key().id(), t.id(), row.fileName(), row.bytes(), line.family(), line.subfamily(),
-                    line.tribe(), line.genus(), t.name(), Filter.MANUAL.equals(t.source()), "raw".equals(row.fileType()),
+                    line.tribe(), line.genus(), t.name(), taxa.unplaced(t), "raw".equals(row.fileType()),
                     "heic".equals(row.fileType())));
         }
         return photos;

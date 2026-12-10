@@ -1,5 +1,6 @@
 package com.butterflyatlas.app.filters;
 
+import com.butterflyatlas.app.testing.TestBundles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,6 +78,21 @@ class FilterSpeciesTest {
                 tuple("U1", "Nymphalidae", "Danainae", "Danaini", "Danaus", "manual"),
                 tuple("U3", "Papilionidae", null, null, "Papilio", "manual"),
                 tuple("U2", "Nymphalidae", null, null, "Papilio", "manual"));
+    }
+
+    @Test
+    void aPlacedCustomSpeciesTakesItsPlaceInTheOrderAndItsNamesFromItsPath() throws Exception {
+        TestBundles.addCustom(f.db, "U2", "genus", "Neptis", "A2", "A1");
+        TestBundles.addCustom(f.db, "U1", "species", "Neptis sankara", "U2", "A1");
+        TestBundles.addCustom(f.db, "U3", "species", "Danaus novus", "A4", "A1");
+
+        assertThat(ids("")).as("Neptis has no tribe: first in Danainae").containsExactly("U1", "A5", "A6", "U3", "A8", "A14",
+                "A13", "A12");
+        assertThat(f.query.species(Filter.parse("source=manual"))).extracting(FilterQuery.SpeciesRow::id,
+                FilterQuery.SpeciesRow::family, FilterQuery.SpeciesRow::subfamily, FilterQuery.SpeciesRow::tribe,
+                FilterQuery.SpeciesRow::genus).containsExactly(
+                tuple("U1", "Nymphalidae", "Danainae", null, "Neptis"),
+                tuple("U3", "Nymphalidae", "Danainae", "Danaini", "Danaus"));
     }
 
     @Test
