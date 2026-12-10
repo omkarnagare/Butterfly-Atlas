@@ -207,15 +207,18 @@ class MacNativeWindowTest {
         assertThat(pages).hasSize(1);
         int window = devTools.windowOf(pages.get(0));
         devTools.minimise(window);
-        assertThat(await(() -> mac.windows(pid).onScreen() == 0, 10_000)).as("minimised: none on screen").isTrue();
+        // waits for the minimised state itself: while the window shrinks to the Dock it is briefly in neither list
+        boolean minimised = await(() -> mac.windows(pid).equals(new MacApps.Windows(1, 0)), 10_000);
         seen.add("minimised: " + mac.describe(pid));
-        assertThat(mac.windows(pid)).as("a minimised window is still listed").isEqualTo(new MacApps.Windows(1, 0));
+        assertThat(minimised).as(() -> "a minimised window is still listed, none on screen; the browser's windows " + seen)
+                .isTrue();
         assertThat(devTools.state(window)).isEqualTo("minimized");
 
         // back on screen, then closed (a window is closed from the screen): Chrome keeps running on macOS, and the app
         // must see that it has no window left
         devTools.restore(window);
-        assertThat(await(() -> mac.windows(pid).onScreen() == 1, 10_000)).as("restored: on screen again").isTrue();
+        assertThat(await(() -> mac.windows(pid).equals(new MacApps.Windows(1, 1)), 10_000)).as("restored: on screen again")
+                .isTrue();
         devTools.call("Target.closeTarget", JSON.createObjectNode().put("targetId", pages.get(0)));
         // Chrome 157 drops the closed window from the list, so the app quits at once; Chrome 156 (GitHub's macOS runner)
         // keeps it, off screen and the same in every detail as a minimised one, so the app cannot tell and waits its 10 s.
