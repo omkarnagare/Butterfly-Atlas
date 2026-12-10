@@ -12,6 +12,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.function.Consumer;
 
 /** File-system edges for photos: relative paths with {@code /}, moves that never overwrite, hashing. */
 final class PhotoFiles {
@@ -44,12 +46,36 @@ final class PhotoFiles {
         return path;
     }
 
-    /** Moves a file to a path that must not exist yet: atomically where the file system can (same volume). */
+    /** How often a move makes its folders again when they went from under it before giving up. */
+    private static final int TRIES = 3;
+    /** Runs once a move's folders are made (tests remove them there, as another species' walk-up could). */
+    static volatile Consumer<Path> foldersMade = folder -> { };
+
+    /**
+     * Moves a file to a path that must not exist yet: atomically where the file system can (same volume). The folders
+     * it goes into are made; when they go from under it meanwhile (a custom species' rename or delete removing the
+     * emptied folders above its own while a photo is filed beside it), they are made again, a few times at most.
+     */
     static void move(Path from, Path to) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                moveOnce(from, to);
+                return;
+            } catch (NoSuchFileException e) {
+                if (attempt >= TRIES || !Files.exists(from) || Files.isDirectory(to.getParent())) {
+                    throw e; // the file itself is gone, or the folders were not the trouble
+                }
+                LOG.info("The folder of {} went while the photo was moved there; making it again", to);
+            }
+        }
+    }
+
+    private static void moveOnce(Path from, Path to) throws IOException {
         if (Files.exists(to)) {
             throw new FileAlreadyExistsException(to.toString());
         }
         Files.createDirectories(to.getParent());
+        foldersMade.accept(to.getParent());
         try {
             // POSIX rename may replace a target created in the tiny gap after the exists check (accepted;
             // the database lock covers the app's own files).
