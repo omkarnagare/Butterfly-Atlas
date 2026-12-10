@@ -124,3 +124,52 @@ test('on the update screen (`always`) the card shows after Later too; details th
   await vi.waitFor(() => expect(card.textContent).toContain('2 species, 3 photos.'));
   expect(within(card).getByRole('button', { name: 'Apply' }).getAttribute('aria-disabled')).toBe('false');
 });
+
+test('custom species added after the card appeared: the card reads the placement again when the status\'s count changes', async () => {
+  status.placement = { pending: true, later: false, species: 2 };
+  getPlacement.mockResolvedValueOnce(pending({ species: 2, photos: 1 })).mockResolvedValue(pending({ species: 3, photos: 1, newGenera: [athymodes] }));
+  render(PlacementCard);
+  const card = screen.getByRole('region', { name: 'Place your custom species' });
+  await vi.waitFor(() => expect(card.textContent).toContain('2 species, 1 photo.'));
+  status.placement = { pending: true, later: false, species: 3 };
+  await vi.waitFor(() => expect(card.textContent).toContain('3 species, 1 photo. 1 new genus needs a subfamily.'));
+  expect(getPlacement).toHaveBeenCalledTimes(2);
+});
+
+test('Apply refused for a new genus it did not know of (place_needed, bad_place): the placement is read again and the new genera asked', async () => {
+  status.placement = { pending: true, later: false, species: 2 };
+  getPlacement.mockResolvedValueOnce(pending({ species: 2, photos: 1 })).mockResolvedValue(pending({ species: 3, photos: 1, newGenera: [athymodes] }));
+  getChildren.mockResolvedValue([]);
+  applyPlacement.mockRejectedValueOnce(new ApiError('place_needed', 'Choose the subfamily for the new genus Athymodes.', 400)).mockResolvedValue(running);
+  render(PlacementCard);
+  const card = screen.getByRole('region', { name: 'Place your custom species' });
+  await vi.waitFor(() => expect(card.textContent).toContain('2 species'));
+  await fireEvent.click(within(card).getByRole('button', { name: 'Apply' }));
+  expect(applyPlacement).toHaveBeenCalledWith([]);
+  const dialog = await screen.findByRole('dialog', { name: 'Where the new genus goes' });
+  expect(within(dialog).getByRole('group', { name: 'Athymodes' })).toBeTruthy();
+  expect(getPlacement).toHaveBeenCalledTimes(2);
+  const apply = within(dialog).getByRole('button', { name: 'Apply' });
+  await vi.waitFor(() => expect(apply.getAttribute('aria-disabled')).toBe('false'));
+  await fireEvent.click(apply);
+  expect(applyPlacement).toHaveBeenLastCalledWith([{ genus: 'Athymodes', familyId: 'A1', subfamilyId: null, tribeId: null }]);
+});
+
+test('refused inside the new-genera dialog for a place it did not know of: the list there is read again too', async () => {
+  const zemerodes = { genus: 'Zemerodes', family: { id: 'A2', name: 'Riodinidae', common: null }, species: [{ id: 'U5', name: 'Zemerodes alba', common: null }] };
+  status.placement = { pending: true, later: false, species: 2 };
+  getPlacement.mockResolvedValueOnce(pending({ newGenera: [athymodes] })).mockResolvedValue(pending({ newGenera: [athymodes, zemerodes] }));
+  getChildren.mockResolvedValue([]);
+  applyPlacement.mockRejectedValueOnce(new ApiError('place_needed', 'Choose the subfamily for the new genus Zemerodes.', 400));
+  render(PlacementCard);
+  const card = screen.getByRole('region', { name: 'Place your custom species' });
+  await vi.waitFor(() => expect(card.textContent).toContain('1 new genus'));
+  await fireEvent.click(within(card).getByRole('button', { name: 'Apply' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Where the new genus goes' });
+  const apply = within(dialog).getByRole('button', { name: 'Apply' });
+  await vi.waitFor(() => expect(apply.getAttribute('aria-disabled')).toBe('false'));
+  await fireEvent.click(apply);
+  expect((await within(dialog).findByRole('alert')).textContent).toBe('Choose the subfamily for the new genus Zemerodes.');
+  await vi.waitFor(() => expect(screen.getByRole('dialog', { name: 'Where the new genera go' })).toBeTruthy());
+  expect(within(screen.getByRole('dialog')).getByRole('group', { name: 'Zemerodes' })).toBeTruthy();
+});

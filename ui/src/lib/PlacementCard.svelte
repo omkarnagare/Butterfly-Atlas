@@ -16,7 +16,9 @@
    * are any, then starts placing (kind `place`): the status follows the answer at once, and while it runs or waits the
    * card says how far it has got, with a link to the update screen (a pause has the paused card, a finish the "taxonomy
    * was updated" card, lib/UpdateCards). **Later** hides it until the app next opens. A refusal is said on the card (or in
-   * the dialog); "nothing to place" reads the status again. When the card's buttons go, focus goes to the page.
+   * the dialog); "nothing to place" reads the status again. The placement is read again when the status's count of
+   * species waiting changes, and when Apply is refused for the new genera (`place_needed`, `bad_place`: custom species
+   * added since), which are then asked. When the card's buttons go, focus goes to the page.
    */
   let { always = false } = $props();
 
@@ -32,8 +34,10 @@
   let placing = $derived(update?.kind === 'place' && [RUNNING, WAITING, PAUSED].includes(update.state));
   let offer = $derived(status.placement?.pending === true && (always || !status.placement.later) && !placing);
 
+  // Read again when the status's count of species waiting changes (custom species added or deleted meanwhile).
   $effect(() => {
     tries;
+    void status.placement?.species;
     if (!offer) return undefined;
     let cancelled = false;
     getPlacement()
@@ -58,13 +62,29 @@
     document.querySelector('main')?.focus();
   }
 
-  /** Starts placing with the new genera's places; a refusal is thrown for the dialog to say. */
+  const PLACE_REFUSED = ['place_needed', 'bad_place'];
+
+  /** Reads the placement again now (a failure keeps what was read). */
+  async function reread() {
+    try {
+      info = await getPlacement();
+      failed = false;
+    } catch {
+      // the refusal is said as it is; the list stays as it was
+    }
+  }
+
+  /**
+   * Starts placing with the new genera's places; a refusal is thrown for the card or the dialog to say. One about the
+   * new genera (a genus not known when the placement was read) reads the placement again first, so the dialog asks it.
+   */
   async function start(genera) {
     let answer;
     try {
       answer = await applyPlacement(genera);
     } catch (e) {
       if (e?.code === 'nothing_to_place') refreshStatus();
+      if (PLACE_REFUSED.includes(e?.code)) await reread();
       throw e;
     }
     asking = false;
@@ -83,7 +103,9 @@
     try {
       await start([]);
     } catch (e) {
-      problem = e?.message ?? String(e);
+      // A new genus came along since the card read the placement: ask where it goes.
+      if (PLACE_REFUSED.includes(e?.code) && info?.newGenera?.length) asking = true;
+      else problem = e?.message ?? String(e);
     } finally {
       busy = false;
     }
