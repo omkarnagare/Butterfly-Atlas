@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Home from './Home.svelte';
-import { cancelBackup, cancelExport, checkBackup, dismissMovedNote, dismissSyncNote, dismissPlaceUpdate, dismissRescanLeft, getBackups, getFsRoots, listFolder, resumeBackup, setBackupPreference, getPlaceUpdate, getSplits, getStatus, getSummary, getTagNames, getTags, resumeExport } from '../lib/api.js';
+import { cancelBackup, cancelExport, checkBackup, dismissMovedNote, dismissSyncNote, dismissPlaceUpdate, dismissRescanLeft, getBackups, getFsRoots, listFolder, resumeBackup, setBackupPreference, getPlaceUpdate, getPlacement, getSplits, getStatus, getSummary, getTagNames, getTags, resumeExport } from '../lib/api.js';
 import { resetStatus, status } from '../lib/status.svelte.js';
 import { modal } from '../lib/modal.js';
 import { resetAsk } from '../lib/backups.js';
@@ -12,6 +12,7 @@ vi.mock('../lib/api.js', () => ({
   getSplits: vi.fn(), getCustomMatches: vi.fn(), retryUpdate: vi.fn(), mergeCustomMatch: vi.fn(), declineCustomMatch: vi.fn(),
   getPlaceUpdate: vi.fn(), dismissPlaceUpdate: vi.fn(), getBackups: vi.fn(), getBackup: vi.fn(), resumeBackup: vi.fn(), cancelBackup: vi.fn(), pauseBackup: vi.fn(),
   setBackupPreference: vi.fn(), checkBackup: vi.fn(), startBackup: vi.fn(), getFsRoots: vi.fn(), listFolder: vi.fn(),
+  getPlacement: vi.fn(), applyPlacement: vi.fn(), placementLater: vi.fn(),
   dismissRescanLeft: vi.fn(), checkHeic: vi.fn(), getTagNames: vi.fn(), dismissTagNames: vi.fn(), dismissMovedNote: vi.fn(), dismissSyncNote: vi.fn(),
   photoThumb: (photo) => `./api/photos/${photo.id}/thumb?v=1`,
   thumbUrl: (id, v) => `./api/photos/${id}/thumb?v=${v}`,
@@ -529,6 +530,19 @@ test('a taxonomy update that is ready holds the preference dialog back', async (
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect(screen.queryByRole('dialog', { name: 'Do you want reminders to back up your library?' })).toBeNull();
   status.taxonomyUpdate = null;
+  expect(await screen.findByRole('dialog', { name: 'Do you want reminders to back up your library?' })).toBeTruthy();
+});
+
+test('the Place your custom species card holds the preference dialog back too, until Later', async () => {
+  getSummary.mockResolvedValue(summary);
+  getBackups.mockResolvedValue(backupsOf({ asked: false }));
+  getPlacement.mockReturnValue(new Promise(() => {}));
+  status.placement = { pending: true, later: false, species: 2 };
+  render(Home);
+  expect(await screen.findByRole('region', { name: 'Place your custom species' })).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(screen.queryByRole('dialog', { name: 'Do you want reminders to back up your library?' })).toBeNull();
+  status.placement = { pending: true, later: true, species: 2 };
   expect(await screen.findByRole('dialog', { name: 'Do you want reminders to back up your library?' })).toBeTruthy();
 });
 

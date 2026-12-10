@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Update from './Update.svelte';
-import { applyUpdate, declineCustomMatch, getCustomMatches, getStatus, getUpdate, mergeCustomMatch, retryUpdate, updateLater } from '../lib/api.js';
+import { applyUpdate, declineCustomMatch, getCustomMatches, getPlacement, getStatus, getUpdate, mergeCustomMatch, retryUpdate, updateLater } from '../lib/api.js';
 import { LIBRARY_CHANGED, resetStatus, status } from '../lib/status.svelte.js';
 
 vi.mock('../lib/api.js', () => ({
   getUpdate: vi.fn(), applyUpdate: vi.fn(), updateLater: vi.fn(), retryUpdate: vi.fn(), getStatus: vi.fn(),
   mergeCustomMatch: vi.fn(), declineCustomMatch: vi.fn(), getCustomMatches: vi.fn(),
+  getPlacement: vi.fn(), applyPlacement: vi.fn(), placementLater: vi.fn(), getChildren: vi.fn(), getTaxon: vi.fn(),
+  checkCustomName: vi.fn(), renameCustomSpecies: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -201,6 +203,42 @@ test('a merge done: its own words; none: up to date with the library\'s version;
   getUpdate.mockResolvedValueOnce({ state: 'unavailable', from: '2026-10-08', steps: [], summary: null, progress: null, notice: { code: 'unavailable', message }, result: null });
   render(Update);
   expect(await screen.findByText(message)).toBeTruthy();
+});
+
+const none = { state: 'none', kind: null, later: false, from: '2026-12-01', to: '2026-12-01', steps: [], summary: null, progress: null, notice: null, result: null };
+
+test('custom species still under Custom additions: the "Place your custom species" card shows here, after Later too', async () => {
+  getUpdate.mockResolvedValue(none);
+  status.placement = { pending: true, later: true, species: 5 };
+  getPlacement.mockResolvedValue({ state: 'pending', later: true, species: 5, photos: 40, newGenera: [] });
+  render(Update);
+  await screen.findByRole('heading', { level: 1, name: 'Your taxonomy is up to date.' });
+  const card = screen.getByRole('region', { name: 'Place your custom species' });
+  await vi.waitFor(() => expect(card.textContent).toContain('5 species, 40 photos.'));
+});
+
+test('placing the custom species (kind place): its own words running, paused and done', async () => {
+  const placing = { ...none, state: 'running', kind: 'place', progress: progress({ steps: 1, done: 12, total: 40 }) };
+  getUpdate.mockResolvedValueOnce(placing);
+  status.taxonomyUpdate = brief({ kind: 'place', steps: 1, done: 12, total: 40 });
+  const { unmount } = render(Update);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Placing your custom species' })).toBeTruthy();
+  expect(screen.getByText('Custom species')).toBeTruthy();
+  expect(screen.getByText('12 of 40 photos')).toBeTruthy();
+  unmount();
+
+  getUpdate.mockResolvedValueOnce({ ...placing, state: 'paused', notice: { code: 'drive_full', message: 'The drive with your library is full.' } });
+  status.taxonomyUpdate = brief({ kind: 'place', state: 'paused' });
+  const second = render(Update);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Placing your custom species is paused' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Paused taxonomy update' }).textContent).toContain('Placing your custom species paused');
+  second.unmount();
+
+  getUpdate.mockResolvedValueOnce({ ...placing, state: 'done', progress: null, result: { ...result, photos: 40, moved: 40, keptFolders: [], splits: [], matches: [] } });
+  status.taxonomyUpdate = brief({ kind: 'place', state: 'done' });
+  render(Update);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Custom species placed' })).toBeTruthy();
+  expect(screen.getByText('40 photos moved to their new folders.')).toBeTruthy();
 });
 
 test('the update that cannot be read says why', async () => {
