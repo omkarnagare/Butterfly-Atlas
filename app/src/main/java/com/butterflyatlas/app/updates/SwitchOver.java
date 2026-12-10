@@ -2,6 +2,7 @@ package com.butterflyatlas.app.updates;
 
 import com.butterflyatlas.app.db.ChangeLog;
 import com.butterflyatlas.app.imports.ImportSpeciesChoices;
+import com.butterflyatlas.app.taxa.Placement;
 import com.butterflyatlas.app.taxonomy.bundle.Bundle;
 import com.butterflyatlas.app.taxonomy.bundle.BundleTaxon;
 
@@ -96,6 +97,7 @@ final class SwitchOver {
         step.splits.keySet().forEach(source -> split.put(source, step.before.get(source).name)); // kept id or not
         ImportSpeciesChoices.remapped(c, step.merged, split, now);
         log(c, updateId, step, from, now);
+        custom(c, updateId, step, now);
         try (PreparedStatement ps = c.prepareStatement(
                 "INSERT INTO taxonomy_state (bundle_version, bundle_sha256, applied_at) VALUES (?, ?, ?)")) {
             ps.setString(1, bundle.version());
@@ -104,6 +106,30 @@ final class SwitchOver {
             ps.executeUpdate();
         }
         return new Switched(step, from, oldFolders(c, updateId, bundle.version()));
+    }
+
+    /**
+     * What the step did to custom genera and subspecies (custom species in their families, contract §7): a folded genus
+     * goes (its species are in the official genus by now) and {@code custom.genus.folded} keeps it for the result, as
+     * {@code custom.genus.clash} keeps a genus kept apart and {@code custom.subspecies.rename} a subspecies to rename.
+     */
+    private static void custom(Connection c, long updateId, Step step, Instant now) throws SQLException {
+        for (Map.Entry<String, String> fold : step.folded.entrySet()) {
+            Tree.Node genus = step.before.get(fold.getKey());
+            List<String> species = step.before.all().stream().filter(n -> fold.getKey().equals(n.parentId)).map(n -> n.id)
+                    .toList();
+            Placement.removeGenusIfEmpty(c, fold.getKey(), now);
+            ChangeLog.record(c, now, CustomGenera.FOLDED, ChangeLog.payload("update", updateId, "id", genus.id, "name",
+                    genus.name, "into", fold.getValue(), "species", species));
+        }
+        for (Step.Clash clash : step.clashes) {
+            ChangeLog.record(c, now, CustomGenera.CLASH, ChangeLog.payload("update", updateId, "id", clash.customId(),
+                    "official", clash.officialId()));
+        }
+        for (Map.Entry<String, String> sub : step.subspecies.entrySet()) {
+            ChangeLog.record(c, now, CustomGenera.SUBSPECIES, ChangeLog.payload("update", updateId, "id", sub.getKey(),
+                    "species", sub.getValue()));
+        }
     }
 
     /** A step switched over: what it did, and the folders its photos left (removed once the write has committed). */

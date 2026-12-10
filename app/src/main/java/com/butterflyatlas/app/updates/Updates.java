@@ -1029,11 +1029,12 @@ public final class Updates implements AutoCloseable {
                 Placing.Switched placed = Placing.switchOver(c, row, now);
                 Folders.Removed folders = Folders.removeEmpty(data, placed.oldFolders(), livePaths(c));
                 UpdateStore.done(c, row.id(), now);
-                Map<String, Object> fields = new LinkedHashMap<>();
-                fields.put("placed", Placing.placed(c, row.id(), placed.species()));
-                ChangeLog.record(c, now, Placing.LOGGED, Results.payload(fields, row, Results.moved(c, row.id()),
+                Map<String, Object> result = Results.payload(Map.of(), row, Results.moved(c, row.id()),
                         Results.moved(c, row.id()), folders, Results.leftBehind(c, row.id()), List.of(), List.of(),
-                        CustomMatches.open(c)));
+                        CustomMatches.open(c));
+                result.put("placed", Placing.placed(c, row.id(), placed.species()));
+                result.put("genusGone", CustomGenera.genusGone(c));
+                ChangeLog.record(c, now, Placing.LOGGED, result);
                 return null;
             });
             took(db, row.id());
@@ -1058,9 +1059,11 @@ public final class Updates implements AutoCloseable {
                 UpdateStore.done(c, row.id(), now);
                 List<UpdateViews.SplitBrief> splits = Splits.briefs(c).stream()
                         .filter(b -> b.version().compareTo(row.from()) > 0 && b.version().compareTo(row.to()) <= 0).toList();
-                ChangeLog.record(c, now, SwitchOver.DONE, Results.payload(Map.of(), row, Results.photos(c, row),
-                        Results.moved(c, row.id()), Results.stepFolders(c, row.id()), Results.leftBehind(c, row.id()), splits,
-                        Results.splitsMerged(c, row.id()), CustomMatches.open(c)));
+                Map<String, Object> result = Results.payload(Map.of(), row, Results.photos(c, row), Results.moved(c, row.id()),
+                        Results.stepFolders(c, row.id()), Results.leftBehind(c, row.id()), splits,
+                        Results.splitsMerged(c, row.id()), CustomMatches.open(c));
+                result.putAll(CustomGenera.fields(c, row.id()));
+                ChangeLog.record(c, now, SwitchOver.DONE, result);
             }
             return null;
         });

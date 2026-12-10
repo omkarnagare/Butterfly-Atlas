@@ -67,6 +67,19 @@ final class Step {
     /** Ids new to the library, parents first. */
     final Set<String> inserted = new LinkedHashSet<>();
     final List<TaxonChange> changes = new ArrayList<>();
+    /**
+     * Custom genera folded into the official genus of the same name the bundle brings into the same family, with that
+     * genus (custom species in their families, contract §7): their species move into it and they go.
+     */
+    final Map<String, String> folded = new LinkedHashMap<>();
+    /** Custom genera kept apart from the official genus of their name the bundle brings into another family. */
+    final List<Clash> clashes = new ArrayList<>();
+    /** Custom subspecies whose species this step renamed, moved or merged: the subspecies → the species now. */
+    final Map<String, String> subspecies = new LinkedHashMap<>();
+
+    /** A custom genus and the official genus of its name in another family. */
+    record Clash(String customId, String officialId) {
+    }
 
     private Step(Bundle bundle, Tree before) {
         this.bundle = bundle;
@@ -147,6 +160,16 @@ final class Step {
                 n.familyId = merged.get(n.familyId); // a custom species follows its merged family
             }
         }
+        customGenera();
+        for (Tree.Node n : after.all()) {
+            if (MANUAL.equals(n.source) && !after.under(n.id, BundleLoader.additionsId(bundle.group().key()))) {
+                String family = familyOf(after, n.id);
+                if (family != null) {
+                    n.familyId = family; // a placed custom species or a custom genus: the family its path goes through
+                }
+            }
+        }
+        customSubspecies();
         for (Map.Entry<String, String> merge : merged.entrySet()) {
             Tree.Node source = after.get(merge.getKey());
             Tree.Node target = after.get(merge.getValue());
@@ -191,6 +214,83 @@ final class Step {
                 changes.add(new TaxonChange(REMOVE, n.rank, List.of(n.id), List.of()));
             }
         }
+    }
+
+    private static final String MANUAL = "manual";
+
+    /**
+     * An official genus active after the step under a name no active official genus had before: a custom genus of that
+     * name in the same family is folded into it, one in another family is kept apart ({@link #clashes}).
+     */
+    private void customGenera() {
+        Set<String> namedBefore = new HashSet<>();
+        for (Tree.Node n : before.all()) {
+            if (n.official() && n.active && "genus".equals(n.rank)) {
+                namedBefore.add(n.name);
+            }
+        }
+        Map<String, Tree.Node> brought = new LinkedHashMap<>();
+        for (Tree.Node n : after.all()) {
+            if (n.official() && n.active && "genus".equals(n.rank) && !namedBefore.contains(n.name)) {
+                brought.putIfAbsent(n.name, n);
+            }
+        }
+        if (brought.isEmpty()) {
+            return;
+        }
+        Map<String, List<Tree.Node>> children = after.children();
+        for (Tree.Node custom : after.all()) {
+            Tree.Node official = brought.get(custom.name);
+            if (!MANUAL.equals(custom.source) || !"genus".equals(custom.rank) || official == null) {
+                continue;
+            }
+            if (Objects.equals(familyOf(after, custom.id), familyOf(after, official.id))) {
+                for (Tree.Node child : children.getOrDefault(custom.id, List.of())) {
+                    child.parentId = official.id;
+                }
+                folded.put(custom.id, official.id);
+            } else {
+                clashes.add(new Clash(custom.id, official.id));
+            }
+        }
+        folded.keySet().forEach(after::remove);
+    }
+
+    /**
+     * A custom species of three words under a genus beside the species named by its first two words (a subspecies,
+     * worked out on read): noted when this step renames, moves or merges that species.
+     */
+    private void customSubspecies() {
+        Map<String, List<Tree.Node>> children = before.children();
+        for (Tree.Node custom : before.all()) {
+            if (!MANUAL.equals(custom.source) || !custom.species() || custom.name.split(" ").length != 3
+                    || !before.has(custom.parentId) || !"genus".equals(before.get(custom.parentId).rank)) {
+                continue;
+            }
+            String speciesName = custom.name.substring(0, custom.name.lastIndexOf(' '));
+            for (Tree.Node species : children.getOrDefault(custom.parentId, List.of())) {
+                if (species.id.equals(custom.id) || !species.species() || !species.name.equals(speciesName)) {
+                    continue;
+                }
+                String now = merged.getOrDefault(species.id, species.id);
+                Tree.Node after = this.after.get(now);
+                if (after != null && (!now.equals(species.id) || !after.name.equals(species.name)
+                        || !Objects.equals(after.parentId, species.parentId))) {
+                    subspecies.put(custom.id, now);
+                }
+                break;
+            }
+        }
+    }
+
+    /** The family on a taxon's path in {@code tree}, or null. */
+    private static String familyOf(Tree tree, String id) {
+        for (String a : tree.lineage(id)) {
+            if ("family".equals(tree.get(a).rank)) {
+                return a;
+            }
+        }
+        return null;
     }
 
     /** {@code A9} before {@code A10}. */
