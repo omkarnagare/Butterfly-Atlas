@@ -51,7 +51,7 @@
   </div>
   <div class="sp-info stagger">
     <div class="path" style="--i:0">
-      {#each taxon.path.slice(1) as c, k (c.id)}{k ? ' › ' : ''}<span class:bn={c.rank === 'genus'}>{c.name}</span>{/each}
+      {#each [...taxon.path.slice(1), ...(taxon.parentSpecies ? [taxon.parentSpecies] : [])] as c, k (c.id)}{k ? ' › ' : ''}<span class:bn={c.rank === 'genus' || c.rank === 'species'}>{c.name}</span>{/each}
     </div>
     <div style="--i:1">
       <h1>{taxon.name}</h1>

@@ -613,6 +613,66 @@ test('deleting a custom moth goes to the moths’ Custom additions', async () =>
   await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/U%3Amoths'));
 });
 
+test('a placed custom species deleted goes to its genus, the last link of its chain', async () => {
+  getTaxon.mockResolvedValue(custom({
+    path: [
+      { id: 'G:butterflies', rank: 'group', name: 'Butterflies', common: null },
+      { id: 'A1', rank: 'family', name: 'Nymphalidae', common: null },
+      { id: 'A40', rank: 'subfamily', name: 'Limenitidinae', common: null },
+      { id: 'A44', rank: 'genus', name: 'Neptis', common: null },
+    ],
+  }));
+  getDeleted.mockResolvedValue([]);
+  deleteCustomSpecies.mockResolvedValue(null);
+  render(Species, { id: 'U3' });
+  await screen.findByRole('heading', { level: 1, name: 'Neptis sankara' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Edit…' }));
+  await fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+  await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete Neptis sankara?' })).getByRole('button', { name: 'Delete' }));
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/A44'));
+});
+
+const agenor = [
+  { id: 'G:butterflies', rank: 'group', name: 'Butterflies', common: null },
+  { id: 'A2', rank: 'family', name: 'Papilionidae', common: null },
+  { id: 'A90', rank: 'genus', name: 'Papilio', common: null },
+];
+
+test('a subspecies\' link chain ends with its species', async () => {
+  getTaxon.mockResolvedValue(custom({
+    id: 'U9', name: 'Papilio agenor polymnestor', family: 'Papilionidae', path: agenor,
+    parentSpecies: { id: 'A91', rank: 'species', name: 'Papilio agenor', common: 'Great Mormon' }, subspecies: [], subspeciesCount: null,
+  }));
+  const { container } = render(Species, { id: 'U9' });
+  await screen.findByRole('heading', { level: 1, name: 'Papilio agenor polymnestor' });
+  const crumbs = screen.getByRole('navigation', { name: 'Location' });
+  expect(within(crumbs).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+    ['Butterflies', '#/explore'], ['Papilionidae', '#/explore/A2'], ['Papilio', '#/explore/A90'], ['Papilio agenor', '#/species/A91'],
+  ]);
+  expect(within(crumbs).getByRole('link', { name: 'Papilio agenor' }).classList.contains('bn')).toBe(true);
+  expect(container.querySelector('.sph .path').textContent).toBe('Papilionidae › Papilio › Papilio agenor');
+});
+
+test('a species with subspecies shows them in a Subspecies row, with how many are photographed', async () => {
+  const sub = (id, name, got) => ({ id, rank: 'species', name, common: null, family: 'Papilionidae', active: true, source: 'manual',
+    subspeciesOf: 'A91', species: { got, total: 1 }, cover: null });
+  getTaxon.mockResolvedValue(plainTiger({
+    id: 'A91', name: 'Papilio agenor', common: 'Great Mormon', family: 'Papilionidae', path: agenor, parentSpecies: null,
+    subspecies: [sub('U9', 'Papilio agenor polymnestor', 1), sub('U10', 'Papilio agenor agenor', 0)], subspeciesCount: { got: 1, total: 2 },
+  }));
+  render(Species, { id: 'A91' });
+  const row = await screen.findByRole('region', { name: 'Subspecies' });
+  expect(within(row).getByText('1 of 2 subspecies photographed')).toBeTruthy();
+  expect(within(row).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/species/U9', '#/species/U10']);
+});
+
+test('a species without subspecies has no Subspecies row', async () => {
+  getTaxon.mockResolvedValue(plainTiger({ subspecies: [], subspeciesCount: { got: 0, total: 0 } }));
+  render(Species, { id: 'A5' });
+  await screen.findByRole('heading', { level: 1, name: 'Danaus chrysippus' });
+  expect(screen.queryByRole('region', { name: 'Subspecies' })).toBeNull();
+});
+
 test('Delete… on a custom species counts its gallery’s photos', async () => {
   getTaxon.mockResolvedValue(custom({ photoCount: 2, species: { got: 1, total: 1 } }));
   getPhotos.mockResolvedValue([photo(1, [], { taxonId: 'U3' }), photo(2, [], { taxonId: 'U3' })]);
