@@ -141,7 +141,7 @@ test('Rename… opens the Add dialog in rename mode; the renamed species goes to
   await vi.waitFor(() => expect(rename.getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(rename);
 
-  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', 'Neptis soma', 'Broad-banded Sailer');
+  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', { name: 'Neptis soma', common: 'Broad-banded Sailer' });
   await vi.waitFor(() => expect(onRenamed).toHaveBeenCalledWith(expect.objectContaining({ name: 'Neptis soma' })));
   expect(screen.queryByRole('dialog')).toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(edit()));

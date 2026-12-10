@@ -55,7 +55,7 @@ test('offers the group’s families in their colours; Add waits for a family and
   expect(addButton().getAttribute('aria-disabled')).toBe('false');
   await fireEvent.click(addButton());
 
-  expect(addCustomSpecies).toHaveBeenCalledWith('A1', 'Neptis sankara', 'Broad-banded Sailer');
+  expect(addCustomSpecies).toHaveBeenCalledWith({ familyId: 'A1', name: 'Neptis sankara', common: 'Broad-banded Sailer' });
   await vi.waitFor(() => expect(onAdded).toHaveBeenCalledWith(detail({ common: 'Broad-banded Sailer' })));
 });
 
@@ -175,7 +175,7 @@ test('rename mode shows the family without a choice, checks with the species’ 
   await fireEvent.input(nameField(), { target: { value: 'Neptis soma' } });
   await vi.waitFor(() => expect(rename.getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(rename);
-  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', 'Neptis soma', 'Broad-banded Sailer');
+  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', { name: 'Neptis soma', common: 'Broad-banded Sailer' });
   await vi.waitFor(() => expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ name: 'Neptis soma' })));
 });
 
@@ -188,7 +188,7 @@ test('in rename mode a common name alone may change, and emptied it is sent as n
   const rename = screen.getByRole('button', { name: 'Rename' });
   await vi.waitFor(() => expect(rename.getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(rename);
-  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', 'Neptis sankara', null);
+  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', { name: 'Neptis sankara', common: null });
 });
 
 test('the name’s status region is always rendered, never display: none, so screen readers announce what appears in it', async () => {
@@ -210,7 +210,7 @@ test('Enter before the name has been checked checks it at once, then adds (one c
 
   await fireEvent.input(nameField(), { target: { value: 'neptis sankara' } });
   await fireEvent.submit(nameField().closest('form'));
-  await vi.waitFor(() => expect(addCustomSpecies).toHaveBeenCalledWith('A1', 'Neptis sankara', null));
+  await vi.waitFor(() => expect(addCustomSpecies).toHaveBeenCalledWith({ familyId: 'A1', name: 'Neptis sankara', common: null }));
   await vi.advanceTimersByTimeAsync(300);
   expect(checkCustomName).toHaveBeenCalledTimes(1);
   await vi.waitFor(() => expect(onAdded).toHaveBeenCalled());
@@ -237,7 +237,7 @@ test('a check that failed leaves Add usable: it checks again, then adds', async 
   expect((await screen.findByRole('alert')).textContent).toMatch(/could not reach its service/);
   expect(addButton().getAttribute('aria-disabled')).toBe('false');
   await fireEvent.click(addButton());
-  await vi.waitFor(() => expect(addCustomSpecies).toHaveBeenCalledWith('A1', 'Neptis sankara', null));
+  await vi.waitFor(() => expect(addCustomSpecies).toHaveBeenCalledWith({ familyId: 'A1', name: 'Neptis sankara', common: null }));
   expect(checkCustomName).toHaveBeenCalledTimes(2);
 });
 
@@ -251,7 +251,7 @@ test('in rename mode too, a failed check is asked again on Rename', async () => 
   await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Still offline.'));
 
   await fireEvent.submit(nameField().closest('form'));
-  await vi.waitFor(() => expect(renameCustomSpecies).toHaveBeenCalledWith('U3', 'Neptis soma', null));
+  await vi.waitFor(() => expect(renameCustomSpecies).toHaveBeenCalledWith('U3', { name: 'Neptis soma', common: null }));
 });
 
 test('a second submit while adding does nothing, and the fields are read-only until the answer', async () => {

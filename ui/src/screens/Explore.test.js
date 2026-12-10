@@ -172,7 +172,7 @@ test('at group level the Custom additions card comes last after the families; em
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-  expect(addCustomSpecies).toHaveBeenCalledWith('A1', 'Neptis sankara', null);
+  expect(addCustomSpecies).toHaveBeenCalledWith({ familyId: 'A1', name: 'Neptis sankara', common: null });
   await vi.waitFor(() => expect(window.location.hash).toBe('#/species/U1'));
   expect(dialog.isConnected).toBe(false);
 });

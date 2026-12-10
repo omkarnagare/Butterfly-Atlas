@@ -144,7 +144,8 @@
     const commonName = common.trim() || null;
     let detail;
     try {
-      detail = renaming ? await renameCustomSpecies(taxon.id, text, commonName) : await addCustomSpecies(familyId, text, commonName);
+      detail = renaming ? await renameCustomSpecies(taxon.id, { name: text, common: commonName })
+        : await addCustomSpecies({ familyId, name: text, common: commonName });
     } catch (e) {
       busy = false;
       if (e?.code === 'in_list' || e?.code === 'name_exists') {
