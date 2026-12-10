@@ -1,6 +1,6 @@
 <script>
   import { retryUpdate } from './api.js';
-  import { pausedNoticeOf } from './updates.js';
+  import { pausedNoticeOf, pausedTitle } from './updates.js';
   import { UPDATE_HREF } from './route.js';
   import { refreshStatus, retryRefused, retrySent, status, updateChanged } from './status.svelte.js';
   import { showProblem } from './toast.svelte.js';
@@ -13,7 +13,8 @@
    * the notice (what to do) and Retry. Retry is aria-disabled while it is asked; the answer is the status at once
    * (updateChanged). A refusal because it is no longer paused reads the status again; any other is said in a toast.
    * Once it runs again the line goes, and focus goes to the page's main (from the line or the page). `label` names the
-   * group; a page that names the region around it passes ''.
+   * group; a page that names the region around it passes ''. Placing the custom species (kind `place`) says so in its
+   * own words.
    */
   let { update, card = false, label = PAUSED_TAXONOMY_UPDATE } = $props();
 
@@ -44,13 +45,13 @@
 
 <div class={card ? 'stops' : 'stops quiet'} role={label ? 'group' : undefined} aria-label={label || undefined} bind:this={line}>
   {#if card}
-    <p class="up-why">Taxonomy update paused</p>
+    <p class="up-why">{pausedTitle(update)}</p>
     <p>{pausedNoticeOf(update)}</p>
     {#if status.retryNote}<p class="up-retry" role="status">{retryLine(status.retryNote)}</p>{/if}
   {/if}
   <p>
     {#if !card}
-      <span>Taxonomy update paused. {pausedNoticeOf(update)}{#if status.retryNote}{' '}{retryLine(status.retryNote)}{/if}</span>
+      <span>{pausedTitle(update)}. {pausedNoticeOf(update)}{#if status.retryNote}{' '}{retryLine(status.retryNote)}{/if}</span>
       <a href={UPDATE_HREF}>Taxonomy update</a>
     {/if}
     <button class={card ? 'btn' : ''} type="button" aria-disabled={busy} onclick={retry}>{busy ? 'Retrying…' : 'Retry'}</button>

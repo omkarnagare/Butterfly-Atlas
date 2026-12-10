@@ -24,7 +24,9 @@ import { serverTheme } from './theme.svelte.js';
  * Phase 5b: `taxonomyUpdate` (the update pending, waiting, running, paused or done in this run; null when none),
  * `splitsToSort` (split species with photos still to sort) and `customMatches` (open matches). When a running or
  * waiting update ends while the app is open, a toast says so ("Taxonomy update finished.", or "Custom species merged."
- * for a match) and LIBRARY_CHANGED is sent, since names, groups and files have changed.
+ * for a match, "Your custom species are placed in their families." for the one-time placement, kind `place`) and
+ * LIBRARY_CHANGED is sent, since names, groups and files have changed. `placement` (contract §6): `{ pending, later,
+ * species }` while custom species wait under Custom additions, else null.
  *
  * Phase 5c: `placeUpdate`, contract §9–§11: `{ note, formerPhotos, notChecked, pending, moved, lost, rechecking, failed }`
  * — `note` Home's place note is to show (not dismissed); `formerPhotos` live photos in former places; `notChecked` photos
@@ -79,7 +81,9 @@ export const THUMBS_AGAIN = 'atlas:thumbs-again';
 
 export const status = $state({
   rescanning: false, rescan: null, processing: null, import: null, stoppedImports: [], export: null, backup: null, previews: { pending: 0, done: 0 }, deletedCount: 0,
-  taxonomyUpdate: null, splitsToSort: 0, customMatches: 0, placeUpdate: null, heic: null, rescanLeft: [], importPreviews: null,
+  taxonomyUpdate: null, splitsToSort: 0, customMatches: 0, placeUpdate: null,
+  // Placing the custom species in their families (contract §6): `{ pending, later, species }`, else null.
+  placement: null, heic: null, rescanLeft: [], importPreviews: null,
   // Check again (review fix U3): whether one is on its way, what the last one found (`result`, its words, for `state`),
   // and whether one is still followed (asked, or answered `checking`): the bar it started from stays meanwhile.
   heicCheck: { running: false, result: '', state: null, active: false },
@@ -150,6 +154,7 @@ export function resetStatus() {
   status.splitsToSort = 0;
   status.customMatches = 0;
   status.placeUpdate = null;
+  status.placement = null;
   status.heic = null;
   status.rescanLeft = [];
   status.importPreviews = null;
@@ -242,6 +247,7 @@ export async function refreshStatus() {
   status.splitsToSort = next.splitsToSort ?? 0;
   status.customMatches = next.customMatches ?? 0;
   status.placeUpdate = next.placeUpdate ?? null;
+  status.placement = next.placement ?? null;
   if (next.theme !== undefined) serverTheme(next.theme);
   status.changing = next.changing ?? null;
   status.libraryMoved = next.libraryMoved ?? null;
@@ -286,13 +292,15 @@ export async function refreshStatus() {
     // or pending when a merge finished while a bundle update waits), the finish is kept for the card.
     status.doneDismissed = false;
     status.finished = { kind: updateBefore.kind ?? 'bundle' };
-    showToast(updateBefore.kind === 'match' ? 'Custom species merged.' : 'Taxonomy update finished.',
+    const words = { match: 'Custom species merged.', place: 'Your custom species are placed in their families.' };
+    showToast(words[updateBefore.kind] ?? 'Taxonomy update finished.',
       { link: { href: UPDATE_HREF, label: 'See what changed' } });
     window.dispatchEvent(new CustomEvent(LIBRARY_CHANGED));
   }
   // One that pauses is announced, with a link to where it says why (contract §7).
   if (working(updateBefore) && status.taxonomyUpdate?.state === PAUSED && !samePauseBack) {
-    showToast(`The taxonomy update paused: ${pausedNoticeOf(status.taxonomyUpdate)}`, { link: { href: UPDATE_HREF, label: 'Taxonomy update' } });
+    const what = status.taxonomyUpdate.kind === 'place' ? 'Placing your custom species paused' : 'The taxonomy update paused';
+    showToast(`${what}: ${pausedNoticeOf(status.taxonomyUpdate)}`, { link: { href: UPDATE_HREF, label: 'Taxonomy update' } });
   }
   const message = finished ? rescanMessage(next.rescan ?? {}) : '';
   if (message) {

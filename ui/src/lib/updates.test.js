@@ -23,6 +23,15 @@ test('the footer\'s line: the photos moved so far, or what the update waits for'
   expect(updateLine(brief({ state: 'waiting', waitingFor: null }))).toBe('Waiting to update the taxonomy…');
 });
 
+test('placing the custom species (kind place) says so in the footer\'s line and a paused one\'s fallback words', () => {
+  expect(updateLine(brief({ kind: 'place', done: 12, total: 40 }))).toBe('Placing your custom species… 12 of 40 photos');
+  expect(updateLine(brief({ kind: 'place', done: 0, total: 0 }))).toBe('Placing your custom species…');
+  expect(updateLine(brief({ kind: 'place', state: 'waiting', waitingFor: null }))).toBe('Waiting to place your custom species…');
+  expect(updateLine(brief({ kind: 'place', state: 'waiting', waitingFor: 'import' }))).toBe('Waiting for the import to finish filing…');
+  expect(pausedNoticeOf({ kind: 'place', notice: null })).toBe('Placing your custom species stopped. Choose Retry to try again.');
+  expect(pausedNoticeOf({ kind: 'place', notice: { message: 'Full.' } })).toBe('Full.');
+});
+
 test('the update screen\'s progress: the step when there are several, then the photos', () => {
   const progress = { step: 1, steps: 2, stage: 'moves', done: 120, total: 340, continuing: false, waitingFor: null };
   expect(progressWords(progress)).toBe('Step 1 of 2 · 120 of 340 photos');

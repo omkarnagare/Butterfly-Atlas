@@ -845,6 +845,45 @@ test('the status holds the taxonomy update, the splits to sort and the open matc
   expect([status.taxonomyUpdate, status.splitsToSort]).toEqual([null, 0]);
 });
 
+test('the status holds the placement (pending, later, species), null when none and after a reset', async () => {
+  expect(status.placement).toBeNull();
+  getStatus.mockResolvedValueOnce({ ...idle, placement: { pending: true, later: false, species: 5 } }).mockResolvedValueOnce(idle);
+  await refreshStatus();
+  expect(status.placement).toEqual({ pending: true, later: false, species: 5 });
+  await refreshStatus();
+  expect(status.placement).toBeNull();
+  getStatus.mockResolvedValueOnce({ ...idle, placement: { pending: true, later: false, species: 5 } });
+  await refreshStatus();
+  resetStatus();
+  expect(status.placement).toBeNull();
+});
+
+test('placing the custom species: its own line in the footer, a pause and the finish said in its own words', async () => {
+  vi.useFakeTimers();
+  const heard = vi.fn();
+  window.addEventListener(LIBRARY_CHANGED, heard);
+  getStatus.mockResolvedValueOnce(taxonomy({ kind: 'place', done: 12, total: 40 }))
+    .mockResolvedValueOnce(taxonomy({ kind: 'place', state: 'paused', notice: { code: 'drive_full', message: 'The drive with your library is full.' } }))
+    .mockResolvedValueOnce(taxonomy({ kind: 'place', done: 13, total: 40 }))
+    .mockResolvedValue(taxonomy({ kind: 'place', state: 'done', done: 40, total: 40 }));
+  const { container } = render(Footer);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(container.textContent).toContain('Placing your custom species… 12 of 40 photos');
+  expect(screen.getByRole('status').textContent).toBe('Placing your custom species.');
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(toast.message).toBe('Placing your custom species paused: The drive with your library is full.');
+  const line = within(container).getByRole('group', { name: 'Paused taxonomy update' });
+  expect(line.textContent).toContain('Placing your custom species paused.');
+  status.taxonomyUpdate = taxonomy({ kind: 'place', done: 13, total: 40 }).taxonomyUpdate;
+  await refreshStatus();
+  await refreshStatus();
+  expect(toast.message).toBe('Your custom species are placed in their families.');
+  expect(toast.link).toEqual({ href: '#/update', label: 'See what changed' });
+  expect(status.finished).toEqual({ kind: 'place' });
+  expect(heard).toHaveBeenCalled();
+  window.removeEventListener(LIBRARY_CHANGED, heard);
+});
+
 test('a running taxonomy update: its line and bar, named first in the status region, asking again every 2 seconds', async () => {
   vi.useFakeTimers();
   getStatus.mockResolvedValueOnce({ ...taxonomy(), rescanning: true, rescan: { checked: 1, total: 2, finishedAt: null } })

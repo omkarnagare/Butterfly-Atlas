@@ -5,8 +5,12 @@ import { WAITING } from './states.js';
  */
 const num = (n) => n.toLocaleString();
 
-/** "Updating taxonomy… 120 of 340 photos", or what a waiting update waits for. */
-export function updateLine({ state, waitingFor, done = 0, total = 0 }) {
+/**
+ * "Updating taxonomy… 120 of 340 photos" ("Placing your custom species… 12 of 40 photos" for the one-time placement,
+ * kind `place`), or what a waiting update waits for.
+ */
+export function updateLine({ state, kind, waitingFor, done = 0, total = 0 }) {
+  const placing = kind === 'place';
   if (state === WAITING) {
     if (waitingFor === 'import') return 'Waiting for the import to finish filing…';
     if (waitingFor === 'export') return 'Waiting for the export to finish copying…';
@@ -14,9 +18,10 @@ export function updateLine({ state, waitingFor, done = 0, total = 0 }) {
     // Several windows A7: a paused backup that holds the photos holds the update until it is continued or discarded.
     if (waitingFor === 'backup_paused') return 'Waiting for the paused backup. Continue it and let it finish, or discard it.';
     if (waitingFor === 'startup') return 'Waiting for the startup checks to finish…';
-    return 'Waiting to update the taxonomy…';
+    return placing ? 'Waiting to place your custom species…' : 'Waiting to update the taxonomy…';
   }
-  return total ? `Updating taxonomy… ${num(done)} of ${num(total)} photos` : 'Updating taxonomy…';
+  const doing = placing ? 'Placing your custom species…' : 'Updating taxonomy…';
+  return total ? `${doing} ${num(done)} of ${num(total)} photos` : doing;
 }
 
 /** "Step 1 of 2 · 120 of 340 photos" (the step only when there are several); the plan and the switch-over say so. */
@@ -47,7 +52,11 @@ export function briefOf(update) {
 }
 
 /** What a paused update says; the server's notice, or plain words when it sent none. */
-export const pausedNoticeOf = (update) => update.notice?.message || 'The taxonomy update stopped. Choose Retry to try again.';
+export const pausedNoticeOf = (update) => update.notice?.message
+  || (update.kind === 'place' ? 'Placing your custom species stopped. Choose Retry to try again.' : 'The taxonomy update stopped. Choose Retry to try again.');
+
+/** What a paused run is called: "Placing your custom species paused" (kind `place`) or "Taxonomy update paused". */
+export const pausedTitle = (update) => (update?.kind === 'place' ? 'Placing your custom species paused' : 'Taxonomy update paused');
 
 /** Each kind of change, as the summary lists them (in this order). */
 export const KIND_LABELS = {
