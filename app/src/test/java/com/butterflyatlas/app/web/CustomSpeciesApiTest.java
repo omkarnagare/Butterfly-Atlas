@@ -86,8 +86,8 @@ class CustomSpeciesApiTest {
 
     @Test
     void aCustomSpeciesIsAddedRenamedAndDeleted() throws Exception {
-        JsonNode added = json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"neptis  sankara\","
-                + "\"common\":\"Broad-banded Sailer\"}"), 201);
+        JsonNode added = json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"subfamilyId\":\"A2\","
+                + "\"name\":\"neptis  sankara\",\"common\":\"Broad-banded Sailer\"}"), 201);
         assertThat(added.get("id").asText()).isEqualTo("U1");
         assertThat(added.get("name").asText()).isEqualTo("Neptis sankara");
         assertThat(added.get("common").asText()).isEqualTo("Broad-banded Sailer");
@@ -95,12 +95,16 @@ class CustomSpeciesApiTest {
         assertThat(added.get("familyId").asText()).isEqualTo("A1");
         assertThat(added.get("source").asText()).isEqualTo("manual");
         assertThat(added.get("rank").asText()).isEqualTo("species");
-        assertThat(added.get("folder").asText()).isEqualTo("images/Custom_additions/Neptis_sankara_[U1]/");
+        assertThat(added.get("folder").asText()).isEqualTo("images/Nymphalidae/Danainae/Neptis/Neptis_sankara_[U1]/");
         assertThat(added.get("path").toString()).isEqualTo("[{\"id\":\"G:butterflies\",\"rank\":\"group\",\"name\":\"Butterflies\","
-                + "\"common\":null},{\"id\":\"U:butterflies\",\"rank\":\"additions\",\"name\":\"Custom additions\",\"common\":null}]");
+                + "\"common\":null},{\"id\":\"A1\",\"rank\":\"family\",\"name\":\"Nymphalidae\",\"common\":\"Brush-footed Butterflies\"},"
+                + "{\"id\":\"A2\",\"rank\":\"subfamily\",\"name\":\"Danainae\",\"common\":\"Milkweed Butterflies\"},"
+                + "{\"id\":\"U2\",\"rank\":\"genus\",\"name\":\"Neptis\",\"common\":null}]");
+        assertThat(added.get("parentSpecies").isNull()).isTrue();
         assertThat(json(send("GET", "api/taxa/U1", null), 200)).isEqualTo(added);
+        assertThat(json(send("GET", "api/taxa/U2", null), 200).get("source").asText()).as("the custom genus").isEqualTo("manual");
         assertThat(json(send("GET", "api/search?q=sankara", null), 200).at("/results/0/source").asText()).isEqualTo("manual");
-        assertThat(json(send("GET", "api/summary", null), 200).at("/families/2/id").asText()).isEqualTo("U:butterflies");
+        assertThat(json(send("GET", "api/summary", null), 200).get("families").size()).as("no Custom additions").isEqualTo(2);
 
         HttpResponse<String> photo = http.send(HttpRequest.newBuilder(server.baseUri().resolve("api/taxa/U1/photos"))
                 .timeout(Duration.ofSeconds(20)).header("Origin", "http://127.0.0.1:" + server.port())
@@ -112,8 +116,17 @@ class CustomSpeciesApiTest {
         JsonNode renamed = json(send("PATCH", "api/custom-species/U1", "{\"name\":\"Neptis soma\",\"common\":null}"), 200);
         assertThat(renamed.get("name").asText()).isEqualTo("Neptis soma");
         assertThat(renamed.get("common").isNull()).isTrue();
-        assertThat(renamed.get("folder").asText()).isEqualTo("images/Custom_additions/Neptis_soma_[U1]/");
-        assertThat(home.resolve("Atlas/images/Custom_additions/Neptis_soma_[U1]/Neptis_soma_01.jpg")).exists();
+        assertThat(renamed.get("folder").asText()).isEqualTo("images/Nymphalidae/Danainae/Neptis/Neptis_soma_[U1]/");
+        assertThat(home.resolve("Atlas/images/Nymphalidae/Danainae/Neptis/Neptis_soma_[U1]/Neptis_soma_01.jpg")).exists();
+        refused(send("PATCH", "api/custom-species/U1", "{\"name\":\"Athymodes soma\"}"), 400, "place_needed",
+                "Choose the family for the new genus Athymodes.");
+        JsonNode moved = json(send("PATCH", "api/custom-species/U1", "{\"name\":\"Athymodes soma\",\"familyId\":\"A1\","
+                + "\"subfamilyId\":\"A2\",\"tribeId\":\"A3\"}"), 200);
+        assertThat(moved.get("folder").asText()).isEqualTo("images/Nymphalidae/Danainae/Danaini/Athymodes/Athymodes_soma_[U1]/");
+        assertThat(home.resolve("Atlas/images/Nymphalidae/Danainae/Danaini/Athymodes/Athymodes_soma_[U1]/Athymodes_soma_01.jpg"))
+                .exists();
+        refused(send("GET", "api/taxa/U2", null), 404, "not_found", "There is no taxon U2 in your atlas.");
+        assertThat(Files.exists(home.resolve("Atlas/images/Nymphalidae/Danainae/Neptis"))).as("the empty genus' folder").isFalse();
 
         refused(send("DELETE", "api/custom-species/U1", null), 409, "has_photos", "Move its photo first.");
         assertThat(send("POST", "api/photos/delete", "{\"ids\":[" + photoId + "]}").statusCode()).isEqualTo(200);
@@ -122,12 +135,19 @@ class CustomSpeciesApiTest {
         assertThat(send("POST", "api/deleted/empty", "{}").statusCode()).isEqualTo(200);
         answers(send("DELETE", "api/custom-species/U1", null), 204, "");
         refused(send("GET", "api/taxa/U1", null), 404, "not_found", "There is no taxon U1 in your atlas.");
-        assertThat(Files.exists(home.resolve("Atlas/images/Custom_additions/Neptis_soma_[U1]"))).isFalse();
+        refused(send("GET", "api/taxa/U3", null), 404, "not_found", "There is no taxon U3 in your atlas.");
+        assertThat(Files.exists(home.resolve("Atlas/images/Nymphalidae/Danainae/Danaini/Athymodes"))).isFalse();
     }
 
     @Test
     void theCheckAnswersAsTheContractSays() throws Exception {
-        answers(send("GET", check(" neptis  SANKARA "), null), 200, "{\"ok\":true,\"name\":\"Neptis sankara\"}");
+        answers(send("GET", check(" neptis  SANKARA "), null), 200, "{\"ok\":true,\"name\":\"Neptis sankara\",\"placement\":"
+                + "{\"genus\":\"Neptis\",\"newGenus\":true,\"path\":[]}}");
+        answers(send("GET", check("danaus sankara"), null), 200, "{\"ok\":true,\"name\":\"Danaus sankara\",\"placement\":"
+                + "{\"genus\":\"Danaus\",\"newGenus\":false,\"path\":[{\"id\":\"A1\",\"rank\":\"family\",\"name\":\"Nymphalidae\","
+                + "\"common\":\"Brush-footed Butterflies\"},{\"id\":\"A2\",\"rank\":\"subfamily\",\"name\":\"Danainae\","
+                + "\"common\":\"Milkweed Butterflies\"},{\"id\":\"A3\",\"rank\":\"tribe\",\"name\":\"Danaini\",\"common\":null},"
+                + "{\"id\":\"A4\",\"rank\":\"genus\",\"name\":\"Danaus\",\"common\":\"Tigers\"}]}}");
         answers(send("GET", check("Neptis"), null), 200, "{\"ok\":false,\"code\":\"invalid\",\"message\":\"Enter the scientific"
                 + " name as genus and species, with a subspecies if you like, e.g. Neptis sankara or Papilio agenor polymnestor.\",\"taxon\":null}");
         answers(send("GET", "api/custom-species/check", null), 200, "{\"ok\":false,\"code\":\"invalid\",\"message\":\"Enter"
@@ -136,10 +156,12 @@ class CustomSpeciesApiTest {
                 + "\"Danaus chrysippus is already in the list as Plain Tiger.\",\"taxon\":" + TIGER + "}");
         answers(send("GET", check("limnas klugii"), null), 200, "{\"ok\":false,\"code\":\"in_list\",\"message\":"
                 + "\"Limnas klugii is already in the list as Danaus chrysippus (Plain Tiger).\",\"taxon\":" + TIGER + "}");
-        json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Neptis sankara\"}"), 201);
+        json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Danaus sankara\"}"), 201);
+        json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"subfamilyId\":\"A2\",\"name\":\"Neptis sankara\"}"), 201);
         answers(send("GET", check("neptis sankara"), null), 200, "{\"ok\":false,\"code\":\"name_exists\",\"message\":"
-                + "\"You already added Neptis sankara.\",\"taxon\":{\"id\":\"U1\",\"name\":\"Neptis sankara\",\"common\":null}}");
-        answers(send("GET", check("neptis sankara") + "&id=U1", null), 200, "{\"ok\":true,\"name\":\"Neptis sankara\"}");
+                + "\"You already added Neptis sankara.\",\"taxon\":{\"id\":\"U2\",\"name\":\"Neptis sankara\",\"common\":null}}");
+        assertThat(json(send("GET", check("neptis sankara") + "&id=U2", null), 200).at("/placement/path/2/id").asText())
+                .isEqualTo("U3");
     }
 
     @Test
@@ -151,15 +173,23 @@ class CustomSpeciesApiTest {
                 "Enter the scientific name as genus and species, with a subspecies if you like, e.g. Neptis sankara or Papilio agenor polymnestor.");
         refused(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Neptis sankara\",\"common\":\""
                 + "x".repeat(101) + "\"}"), 400, "invalid", "The common name can be at most 100 characters.");
-        refused(send("POST", "api/custom-species", "{\"name\":\"Neptis sankara\"}"), 400, "invalid", "Choose the species' family.");
+        refused(send("POST", "api/custom-species", "{\"name\":\"Neptis sankara\"}"), 400, "place_needed",
+                "Choose the family for the new genus Neptis.");
         refused(send("POST", "api/custom-species", "{\"familyId\":\"A5\",\"name\":\"Neptis sankara\"}"), 400, "invalid",
                 "Choose the species' family.");
-        json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Neptis sankara\"}"), 201);
-        json(send("POST", "api/custom-species", "{\"familyId\":\"A9\",\"name\":\"Graphium eurypylus\",\"extra\":1}"), 201);
-        answers(send("PATCH", "api/custom-species/U2", "{\"name\":\"NEPTIS SANKARA\"}"), 409,
+        refused(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Neptis sankara\"}"), 400, "place_needed",
+                "Choose the subfamily for the new genus Neptis.");
+        refused(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"subfamilyId\":\"A10\",\"name\":\"Neptis sankara\"}"),
+                400, "bad_place", "That subfamily is not in Nymphalidae.");
+        refused(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"subfamilyId\":\"A2\",\"tribeId\":\"A10\","
+                + "\"name\":\"Neptis sankara\"}"), 400, "bad_place", "That tribe is not in Danainae.");
+        json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"subfamilyId\":\"A2\",\"name\":\"Neptis sankara\"}"), 201);
+        json(send("POST", "api/custom-species", "{\"familyId\":\"A9\",\"subfamilyId\":\"A10\",\"name\":\"Graphium eurypylus\","
+                + "\"extra\":1}"), 201);
+        answers(send("PATCH", "api/custom-species/U3", "{\"name\":\"NEPTIS SANKARA\"}"), 409,
                 "{\"error\":{\"code\":\"name_exists\",\"message\":\"You already added Neptis sankara.\","
                         + "\"taxon\":{\"id\":\"U1\",\"name\":\"Neptis sankara\",\"common\":null}}}");
-        Path taken = home.resolve("Atlas/images/Custom_additions/Neptis_soma_[U1]/Neptis_soma_01.jpg");
+        Path taken = home.resolve("Atlas/images/Nymphalidae/Danainae/Neptis/Neptis_soma_[U1]/Neptis_soma_01.jpg");
         Files.createDirectories(taken.getParent());
         Files.writeString(taken, "mine");
         HttpResponse<String> photo = http.send(HttpRequest.newBuilder(server.baseUri().resolve("api/taxa/U1/photos"))
@@ -169,7 +199,7 @@ class CustomSpeciesApiTest {
         assertThat(photo.statusCode()).as(photo.body()).isEqualTo(200);
         refused(send("PATCH", "api/custom-species/U1", "{\"name\":\"Neptis soma\"}"), 409, "file_exists",
                 "A file named Neptis_soma_01.jpg is already in the species folder.");
-        for (String id : new String[] {"A5", "U9", "U%3Abutterflies"}) {
+        for (String id : new String[] {"A5", "U9", "U2", "U%3Abutterflies"}) {
             refused(send("PATCH", "api/custom-species/" + id, "{\"name\":\"Neptis soma\"}"), 404, "not_found",
                     "There is no custom species " + id.replace("%3A", ":") + " in your atlas.");
             refused(send("DELETE", "api/custom-species/" + id, null), 404, "not_found",
@@ -179,12 +209,12 @@ class CustomSpeciesApiTest {
 
     @Test
     void changesNeedTheAppsOrigin() throws Exception {
-        assertThat(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Neptis sankara\"}", false).statusCode())
+        assertThat(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Danaus sankara\"}", false).statusCode())
                 .isEqualTo(403);
-        json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Neptis sankara\"}"), 201);
-        assertThat(send("PATCH", "api/custom-species/U1", "{\"name\":\"Neptis soma\"}", false).statusCode()).isEqualTo(403);
+        json(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Danaus sankara\"}"), 201);
+        assertThat(send("PATCH", "api/custom-species/U1", "{\"name\":\"Danaus soma\"}", false).statusCode()).isEqualTo(403);
         assertThat(send("DELETE", "api/custom-species/U1", null, false).statusCode()).isEqualTo(403);
-        assertThat(json(send("GET", "api/taxa/U1", null), 200).get("name").asText()).isEqualTo("Neptis sankara");
+        assertThat(json(send("GET", "api/taxa/U1", null), 200).get("name").asText()).isEqualTo("Danaus sankara");
         assertThat(send("GET", check("Neptis soma"), null, false).statusCode()).as("the check is a GET").isEqualTo(200);
     }
 }

@@ -1,5 +1,6 @@
 package com.butterflyatlas.app.testing;
 
+import com.butterflyatlas.app.db.ChangeLog;
 import com.butterflyatlas.app.db.Database;
 import com.butterflyatlas.app.library.Library;
 import com.butterflyatlas.app.photos.FileNames;
@@ -145,6 +146,41 @@ public final class TestBundles {
                     throw new IllegalArgumentException("No taxon " + parentId);
                 }
             }
+            return null;
+        });
+    }
+
+    /**
+     * Adds a custom species as a library made before custom species went into their genera has it (an unplaced library):
+     * under Custom additions with its family, its search rows and its {@code taxon.add} entry, as 5a's add wrote them.
+     */
+    public static void addLegacyCustom(Database db, String id, String name, String common, String familyId) {
+        db.write(c -> {
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO taxon (id, parent_id, rank, name, common_name, group_key,"
+                    + " source, ancestor_path, folder_name, active, sort_key, family_id)"
+                    + " VALUES (?, 'U:butterflies', 'species', ?, ?, 'butterflies', 'manual', ?, ?, 1, lower(?), ?)")) {
+                ps.setString(1, id);
+                ps.setString(2, name);
+                ps.setString(3, common);
+                ps.setString(4, "/G:butterflies/U:butterflies/" + id + "/");
+                ps.setString(5, FileNames.safe(name + " [" + id + "]"));
+                ps.setString(6, name);
+                ps.setString(7, familyId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO taxon_fts (taxon_id, kind, text) VALUES (?, ?, ?)")) {
+                ps.setString(1, id);
+                ps.setString(2, "name");
+                ps.setString(3, name);
+                ps.executeUpdate();
+                if (common != null) {
+                    ps.setString(2, "common");
+                    ps.setString(3, common);
+                    ps.executeUpdate();
+                }
+            }
+            ChangeLog.record(c, CLOCK.instant(), "taxon.add", ChangeLog.payload("id", id, "name", name, "common", common,
+                    "familyId", familyId));
             return null;
         });
     }

@@ -41,13 +41,13 @@ class UpdateApiTest {
 
     /**
      * v1 → v2: Danaus genutia renamed Danaus melanippus; Papilio clytia merged into the new Papilio agestor; Danaus
-     * chrysippus split into itself and the new Danaus petilia; Neptis sankara added (a custom species has that name).
+     * chrysippus split into itself and the new Danaus petilia; Danaus sankara added (a custom species has that name).
      */
     private static Bundle v2() {
         return UpdateBundles.derive(UpdateBundles.fixture(), "2026-02-01").rename("A6", "Danaus melanippus")
                 .add("A15", "A11", "species", "Papilio agestor", null).merge("A15", "A14")
                 .add("A16", "A4", "species", "Danaus petilia", null).split("A5", "A5", "A16")
-                .add("A20", "A3", "genus", "Neptis", null).add("A21", "A20", "species", "Neptis sankara", null).build();
+                .add("A21", "A4", "species", "Danaus sankara", null).build();
     }
 
     @BeforeEach
@@ -61,7 +61,7 @@ class UpdateApiTest {
                 chrysippus.add(photo.id());
             }
         }
-        first.custom().add("A1", "Neptis sankara", null);
+        first.custom().add("A1", "Danaus sankara", null);
         first.imports().close();
         first.exports().close();
         first.thumbnails().close();
@@ -180,8 +180,8 @@ class UpdateApiTest {
                 + "\"common\":\"Plain Tiger\",\"family\":\"Nymphalidae\",\"photos\":2,\"version\":\"2026-02-01\",\"targets\":["
                 + "{\"id\":\"A5\",\"name\":\"Danaus chrysippus\",\"common\":\"Plain Tiger\"},"
                 + "{\"id\":\"A16\",\"name\":\"Danaus petilia\",\"common\":null}]}]");
-        assertThat(result.get("matches").toString()).isEqualTo("[{\"custom\":{\"id\":\"U1\",\"name\":\"Neptis sankara\","
-                + "\"common\":null,\"photos\":0},\"official\":{\"id\":\"A21\",\"name\":\"Neptis sankara\",\"common\":null,"
+        assertThat(result.get("matches").toString()).isEqualTo("[{\"custom\":{\"id\":\"U1\",\"name\":\"Danaus sankara\","
+                + "\"common\":null,\"photos\":0},\"official\":{\"id\":\"A21\",\"name\":\"Danaus sankara\",\"common\":null,"
                 + "\"family\":\"Nymphalidae\"},\"offeredVersion\":\"2026-02-01\"}]");
         assertThat(home.resolve(MELANIPPUS + "Danaus_melanippus_02.jpg")).isRegularFile();
         status = get("api/status");
@@ -271,7 +271,7 @@ class UpdateApiTest {
         refused(send("POST", "api/photos/delete", "{\"ids\":[" + chrysippus.getFirst() + "]}"), 409, "taxonomy_updating", wait);
         refused(send("POST", "api/photos/move", "{\"ids\":[" + chrysippus.getFirst() + "],\"taxonId\":\"A6\"}"), 409,
                 "taxonomy_updating", wait);
-        refused(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Neptis soma\"}"), 409,
+        refused(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Danaus soma\"}"), 409,
                 "taxonomy_updating", wait);
         refused(send("POST", "api/exports", "{\"what\":\"photos\",\"path\":" + JSON.writeValueAsString(home.toString())
                 + "}"), 409, "taxonomy_updating", wait);

@@ -68,7 +68,7 @@ class BackupHoldApiTest {
         photo("A5", 3); // two live photos: a pause after the first leaves one to copy
         deleted = photo("A5", 2);
         services.photos().delete(List.of(deleted.id()));
-        custom = services.custom().add("A1", "Neptis sankara", null).id();
+        custom = services.custom().add("A1", "Danaus sankara", null).id();
         TestBackups.beforePhoto(services.backups(), id -> {
             if (hold.get()) {
                 inside.countDown();
@@ -124,7 +124,7 @@ class BackupHoldApiTest {
         refused(send("POST", "/api/photos/delete", "{\"ids\":[" + live.id() + "]}"), "backup_copying", message);
         refused(send("POST", "/api/deleted/restore", "{\"ids\":[" + deleted.id() + "]}"), "backup_copying", message);
         refused(send("POST", "/api/deleted/empty", "{}"), "backup_copying", message);
-        refused(send("PATCH", "/api/custom-species/" + custom, "{\"name\":\"Neptis sankarae\"}"), "backup_copying", message);
+        refused(send("PATCH", "/api/custom-species/" + custom, "{\"name\":\"Danaus sankarae\"}"), "backup_copying", message);
         refused(send("DELETE", "/api/custom-species/" + custom, null), "backup_copying", message);
         refused(send("POST", "/api/splits/A5/sort", "{\"photoIds\":[" + live.id() + "],\"target\":\"A6\"}"),
                 "backup_copying", message);
@@ -137,7 +137,7 @@ class BackupHoldApiTest {
         startEverything();
 
         everyPhotoChangeIsRefused(RUNNING);
-        assertThat(send("PATCH", "/api/custom-species/" + custom, "{\"name\":\"Neptis sankara\",\"common\":\"Sankara\"}")
+        assertThat(send("PATCH", "/api/custom-species/" + custom, "{\"name\":\"Danaus sankara\",\"common\":\"Sankara\"}")
                 .status()).as("a common name alone moves nothing").isEqualTo(200);
         assertThat(send("PATCH", "/api/photos/" + live.id(), "{\"tags\":[]}").status())
                 .as("a photo's tags are rows").isEqualTo(200);

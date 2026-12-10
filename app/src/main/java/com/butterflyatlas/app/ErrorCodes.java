@@ -65,6 +65,12 @@ public final class ErrorCodes {
     public static final String NO_PREVIOUS = "no_previous";
     /** No old copy of the library is left to delete. */
     public static final String NO_OLD_COPY = "no_old_copy";
+    /** A new genus needs its family or subfamily chosen (custom species in their families, contract §4, §6). */
+    public static final String PLACE_NEEDED = "place_needed";
+    /** A chosen subfamily or tribe is not of the family or subfamily chosen. */
+    public static final String BAD_PLACE = "bad_place";
+    /** Every custom species is in its genus already: there is nothing to place. */
+    public static final String NOTHING_TO_PLACE = "nothing_to_place";
     /** A library change's refusal: the folder already holds a library (a move). */
     public static final String EXISTING_LIBRARY = "existing_library";
     /** A library change's refusal: the folder is inside the library in use. */

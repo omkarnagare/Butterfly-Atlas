@@ -586,15 +586,20 @@ public final class SmokeTest {
             http.call("GET /api/taxa/{id}", "/api/taxa/" + species, null, 200);
             Json summary = Json.parse(http.call("GET /api/summary", "/api/summary", null, 200).text());
             String family = summary.str("families.0.id");
-            http.call("GET /api/taxa/{id}/children", "/api/taxa/" + family + "/children", null, 200);
+            Json children = Json.parse(http.call("GET /api/taxa/{id}/children", "/api/taxa/" + family + "/children", null, 200)
+                    .text());
+            String subfamily = children.str("children.0.id"); // a new genus goes under a subfamily of its family
             http.call("POST /api/taxa/{id}/search-words", "/api/taxa/" + species + "/search-words", "{\"word\":\"smokeword\"}", 200);
             http.call("DELETE /api/taxa/{id}/search-words", "/api/taxa/" + species + "/search-words?word=smokeword", null, 200);
             http.call("PUT /api/taxa/{id}/cover", "/api/taxa/" + species + "/cover", "{\"photoId\":" + coverId + "}", 200);
 
             // custom species
-            http.call("GET /api/custom-species/check", "/api/custom-species/check?name=" + enc("Smokeus testus"), null, 200);
+            Json check = Json.parse(http.call("GET /api/custom-species/check", "/api/custom-species/check?name="
+                    + enc("Smokeus testus"), null, 200).text());
+            expect("Smokeus".equals(check.str("placement.genus")), "the check does not say where the name goes: " + check);
             Resp custom = http.call("POST /api/custom-species", "/api/custom-species",
-                    "{\"familyId\":" + Json.quote(family) + ",\"name\":\"Smokeus testus\",\"common\":\"Smoke test butterfly\"}", null);
+                    "{\"familyId\":" + Json.quote(family) + ",\"subfamilyId\":" + Json.quote(subfamily)
+                            + ",\"name\":\"Smokeus testus\",\"common\":\"Smoke test butterfly\"}", null);
             expect(custom.status() == 200 || custom.status() == 201, "adding a custom species gave " + custom.status() + ": " + custom.text());
             String customId = Json.parse(custom.text()).str("id");
             expect(customId != null, "the custom species has no id: " + custom.text());

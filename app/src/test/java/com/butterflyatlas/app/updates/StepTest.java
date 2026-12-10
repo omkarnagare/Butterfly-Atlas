@@ -2,6 +2,7 @@ package com.butterflyatlas.app.updates;
 
 import com.butterflyatlas.app.photos.Photo;
 import com.butterflyatlas.app.taxonomy.bundle.Bundle;
+import com.butterflyatlas.app.testing.TestBundles;
 import com.butterflyatlas.app.testing.UpdateBundles;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,7 +93,7 @@ class StepTest {
         f.sql("INSERT INTO taxon (id, parent_id, rank, name, group_key, source, ancestor_path, folder_name, active, sort_key)"
                 + " VALUES ('A99', 'A7', 'species', 'Tirumala gautama', 'butterflies', 'official', '/G:butterflies/A1/A2/A3/A7/A99/',"
                 + " 'Tirumala_gautama_[A99]', 0, 'tirumala gautama')");
-        f.custom.add("A9", "Papilio sankara", null);
+        TestBundles.addLegacyCustom(f.db, "U1", "Papilio sankara", null, "A9"); // under Custom additions
 
         Step step = step(v2().merge("A4", "A7").merge("A1", "A9").build());
 
@@ -162,7 +163,7 @@ class StepTest {
 
     @Test
     void customSpeciesAndTheGroupAreLeftAsTheyAre() {
-        f.custom.add("A1", "Neptis sankara", "Broad-banded Sailer");
+        TestBundles.addLegacyCustom(f.db, "U1", "Neptis sankara", "Broad-banded Sailer", "A1"); // under Custom additions
 
         Step step = step(v2().rename("A1", "Nymphalidae2").build());
 

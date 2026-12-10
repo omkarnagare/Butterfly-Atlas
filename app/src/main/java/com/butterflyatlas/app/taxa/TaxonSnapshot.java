@@ -233,6 +233,26 @@ public final class TaxonSnapshot {
         return folder.append(row.folder()).append('/').toString();
     }
 
+    /**
+     * The folder of any taxon below the group, relative to the data folder ({@code images/Nymphalidae/…/Athymodes/}):
+     * a species' is {@link #folder}; a higher rank's holds its species' folders (it is made by the first photo filed
+     * under it). Null for the group root.
+     */
+    public String directory(Row row) {
+        if (row.parentId() == null) {
+            return null;
+        }
+        if (row.isSpecies()) {
+            return folder(row);
+        }
+        StringBuilder folder = new StringBuilder("images/");
+        List<Row> ancestors = ancestors(row);
+        for (Row a : ancestors.subList(1, ancestors.size())) {
+            folder.append(a.folder()).append('/');
+        }
+        return folder.append(row.folder()).append('/').toString();
+    }
+
     /** 0 for the group root, then one per rank down to species. */
     public static int depth(String rank) {
         if ("group".equals(rank)) {

@@ -113,7 +113,7 @@ final class UpdateFixture {
     /**
      * The usual populated library: Danaus chrysippus (A5) 3 live photos and 1 in Recently deleted, Danaus genutia (A6) 2,
      * Tirumala limniace (A8) 1, Papilio polytes (A12) 1, Papilio demoleus (A13) 1, Papilio clytia (A14) 2, and the custom
-     * species Neptis sankara (U1, Nymphalidae) 1. Live photos 11.
+     * species Neptis sankara (U1, Nymphalidae, under Custom additions: an unplaced library) 1. Live photos 11.
      */
     UpdateFixture populated() {
         add("A5", 4);
@@ -124,7 +124,9 @@ final class UpdateFixture {
         add("A12");
         add("A13");
         add("A14", 2);
-        custom.add("A1", "Neptis sankara", "Broad-banded Sailer");
+        // as a library made before custom species went into their genera has it: unplaced, so custom species added after
+        // it go under Custom additions too (the update tests' old way; placement has tests of its own)
+        TestBundles.addLegacyCustom(db, "U1", "Neptis sankara", "Broad-banded Sailer", "A1");
         add("U1");
         return this;
     }

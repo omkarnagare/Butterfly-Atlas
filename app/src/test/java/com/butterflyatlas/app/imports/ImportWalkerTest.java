@@ -80,7 +80,7 @@ class ImportWalkerTest {
     @Test
     void aSuggestedCustomSpeciesDeletedBeforeTheWriteIsNoSuggestionAndTheWalkIsSaved() throws IOException {
         CustomSpecies custom = new CustomSpecies(() -> library, new TaxonService(() -> library.database()), TestBundles.CLOCK);
-        custom.add("A1", "Neptis sankara", null);
+        custom.add(new CustomSpecies.Place("A1", "A2", null), "Neptis sankara", null); // a new genus Neptis (U2)
         write(root.resolve("Neptis sankara/DSC_1.jpg"), 20);
         write(root.resolve("Plain tiger/DSC_2.jpg"), 20);
         Path other = Files.createDirectories(dir.resolve("Other"));

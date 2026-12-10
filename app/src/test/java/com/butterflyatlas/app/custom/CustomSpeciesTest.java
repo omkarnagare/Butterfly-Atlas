@@ -75,31 +75,34 @@ class CustomSpeciesTest {
         throw new AssertionError("not refused");
     }
 
+    /** A new genus Neptis in Danainae, not sure of the tribe. */
+    private static final CustomSpecies.Place DANAINAE = new CustomSpecies.Place("A1", "A2", null);
+
     @Test
-    void addsARowUnderCustomAdditionsWithItsFamilyAndSearchRows() {
-        TaxonDetail added = custom.add("A1", "  neptis   SANKARA ", " Broad-banded   Sailer ");
+    void addsARowInItsGenusWithItsFamilyAndSearchRows() {
+        TaxonDetail added = custom.add("A9", "  danaus   SANKARA ", " Broad-banded   Sailer ");
 
         assertThat(added.id()).isEqualTo("U1");
-        assertThat(added.name()).isEqualTo("Neptis sankara");
+        assertThat(added.name()).isEqualTo("Danaus sankara");
         assertThat(added.common()).isEqualTo("Broad-banded Sailer");
         assertThat(added.family()).isEqualTo("Nymphalidae");
-        assertThat(added.familyId()).isEqualTo("A1");
+        assertThat(added.familyId()).as("its genus' family").isEqualTo("A1");
         assertThat(added.source()).isEqualTo("manual");
-        assertThat(added.folder()).isEqualTo("images/Custom_additions/Neptis_sankara_[U1]/");
+        assertThat(added.folder()).isEqualTo("images/Nymphalidae/Danainae/Danaini/Danaus/Danaus_sankara_[U1]/");
         assertThat(rows(library.database(), "SELECT parent_id, rank, source, group_key, family_id, inat_id, ancestor_path,"
                 + " folder_name, active, sort_key, next_photo_number, cover_image_id FROM taxon WHERE id = 'U1'"))
-                .containsExactly("U:butterflies|species|manual|butterflies|A1|null|/G:butterflies/U:butterflies/U1/"
-                        + "|Neptis_sankara_[U1]|1|neptis sankara|1|null");
+                .containsExactly("A4|species|manual|butterflies|A1|null|/G:butterflies/A1/A2/A3/A4/U1/"
+                        + "|Danaus_sankara_[U1]|1|danaus sankara|1|null");
         assertThat(rows(library.database(), "SELECT kind, text FROM taxon_fts WHERE taxon_id = 'U1' ORDER BY kind"))
-                .containsExactly("common|Broad-banded Sailer", "name|Neptis sankara");
+                .containsExactly("common|Broad-banded Sailer", "name|Danaus sankara");
         assertThat(rows(library.database(), "SELECT at, kind, payload_json FROM change_log WHERE kind LIKE 'taxon.%'"))
-                .containsExactly(clock.instant() + "|taxon.add|{\"id\":\"U1\",\"name\":\"Neptis sankara\","
+                .containsExactly(clock.instant() + "|taxon.add|{\"id\":\"U1\",\"name\":\"Danaus sankara\","
                         + "\"common\":\"Broad-banded Sailer\",\"familyId\":\"A1\"}");
     }
 
     @Test
     void withoutACommonNameThereIsOneSearchRow() {
-        TaxonDetail added = custom.add("A9", "Graphium eurypylus", "   ");
+        TaxonDetail added = custom.add("A9", "Papilio eurypylus", "   ");
 
         assertThat(added.common()).isNull();
         assertThat(rows(library.database(), "SELECT kind FROM taxon_fts WHERE taxon_id = 'U1'")).containsExactly("name");
@@ -107,10 +110,10 @@ class CustomSpeciesTest {
 
     @Test
     void searchFindsItWithItsFamilyAndSource() {
-        custom.add("A1", "Neptis sankara", "Broad-banded Sailer");
+        custom.add("A1", "Danaus sankara", "Broad-banded Sailer");
         SearchService search = new SearchService(() -> library.database());
 
-        assertThat(search.search("neptis", 20)).singleElement().satisfies(hit -> {
+        assertThat(search.search("sankara", 20)).singleElement().satisfies(hit -> {
             assertThat(hit.id()).isEqualTo("U1");
             assertThat(hit.family()).isEqualTo("Nymphalidae");
             assertThat(hit.source()).isEqualTo("manual");
@@ -120,12 +123,12 @@ class CustomSpeciesTest {
     }
 
     @Test
-    void itCountsInTheGroupButNotInItsFamily() {
-        custom.add("A1", "Neptis sankara", null);
+    void itCountsInItsGenusAndUpToTheGroup() {
+        custom.add("A1", "Danaus sankara", null);
 
         assertThat(taxa.summary().group().species()).isEqualTo(new Count(0, 7));
-        assertThat(taxa.taxon("U:butterflies").species()).isEqualTo(new Count(0, 1));
-        assertThat(taxa.taxon("A1").species()).isEqualTo(new Count(0, 3));
+        assertThat(taxa.taxon("A4").species()).isEqualTo(new Count(0, 3));
+        assertThat(taxa.taxon("A1").species()).isEqualTo(new Count(0, 4));
     }
 
     @Test
@@ -133,15 +136,15 @@ class CustomSpeciesTest {
         for (String bad : List.of("", "   ", "Neptis", "Papilio agenor polymnestor major", "Papilio agenor p0lymnestor",
                 "Papilio agenor polymnestor-", "Papilio agenor -polymnestor", "N sankara", "Neptis s4nkara", "Neptis sankara-",
                 "Neptis -sankara", "Neptis sank a ra", "Néptis sankara", "Neptis sankara." , "Ne" + "p".repeat(95) + " sankara")) {
-            AtlasException e = invalid(() -> custom.add("A1", bad, null));
+            AtlasException e = invalid(() -> custom.add(DANAINAE, bad, null));
             assertThat(e.code()).as(bad).isEqualTo("invalid");
             assertThat(e.getMessage()).isEqualTo("Enter the scientific name as genus and species, with a subspecies if you like, e.g. Neptis sankara or Papilio agenor polymnestor.");
         }
-        assertThat(custom.add("A1", "neptis sankara-major", null).name()).isEqualTo("Neptis sankara-major");
-        assertThat(custom.add("A1", "NEPTIS\tSOMA", null).name()).isEqualTo("Neptis soma");
-        assertThat(custom.add("A1", "Ab " + "c".repeat(97), null).name()).hasSize(100);
-        assertThat(custom.add("A1", "Ab c " + "d".repeat(95), null).name()).hasSize(100);
-        AtlasException tooLong = invalid(() -> custom.add("A1", "Ab c " + "d".repeat(96), null));
+        assertThat(custom.add(DANAINAE, "neptis sankara-major", null).name()).isEqualTo("Neptis sankara-major");
+        assertThat(custom.add(DANAINAE, "NEPTIS\tSOMA", null).name()).isEqualTo("Neptis soma");
+        assertThat(custom.add(DANAINAE, "Ab " + "c".repeat(97), null).name()).hasSize(100);
+        assertThat(custom.add(DANAINAE, "Ab c " + "d".repeat(95), null).name()).hasSize(100);
+        AtlasException tooLong = invalid(() -> custom.add(DANAINAE, "Ab c " + "d".repeat(96), null));
         assertThat(tooLong.getMessage()).isEqualTo("Enter the scientific name as genus and species, with a subspecies if you like, e.g. Neptis sankara or Papilio agenor polymnestor.");
     }
 
@@ -150,27 +153,35 @@ class CustomSpeciesTest {
         TaxonDetail added = custom.add("A1", "  papilio  AGENOR polymnestor-x ", "Blue Mormon");
         assertThat(added.name()).isEqualTo("Papilio agenor polymnestor-x");
         assertThat(added.rank()).isEqualTo("species");
-        assertThat(added.folder()).isEqualTo("images/Custom_additions/Papilio_agenor_polymnestor-x_[U1]/");
+        assertThat(added.folder()).isEqualTo("images/Papilionidae/Papilioninae/Papilio/Papilio_agenor_polymnestor-x_[U1]/");
         assertThat(custom.check("Papilio agenor polymnestor-x", null).code()).isEqualTo("name_exists");
-        assertThat(custom.check("Papilio agenor polymnestor", null))
-                .isEqualTo(new CustomSpecies.Check(true, "Papilio agenor polymnestor", null, null, null));
+        assertThat(custom.check("Papilio agenor polymnestor", null)).satisfies(check -> {
+            assertThat(check.ok()).isTrue();
+            assertThat(check.name()).isEqualTo("Papilio agenor polymnestor");
+            assertThat(check.placement().genus()).isEqualTo("Papilio");
+        });
     }
 
     @Test
     void theCommonNameIsAtMostAHundredCharacters() {
-        AtlasException e = invalid(() -> custom.add("A1", "Neptis sankara", "x".repeat(101)));
+        AtlasException e = invalid(() -> custom.add(DANAINAE, "Neptis sankara", "x".repeat(101)));
         assertThat(e.code()).isEqualTo("invalid");
         assertThat(e.getMessage()).isEqualTo("The common name can be at most 100 characters.");
-        assertThat(custom.add("A1", "Neptis sankara", "x".repeat(100)).common()).hasSize(100);
+        assertThat(custom.add(DANAINAE, "Neptis sankara", "x".repeat(100)).common()).hasSize(100);
     }
 
     @Test
     void theFamilyMustBeAnActiveOfficialFamily() {
         TestBundles.retire(library.database(), "A9");
-        for (String bad : new String[] {null, "", "A2", "A5", "A9", "U:butterflies", "G:butterflies", "A99"}) {
+        for (String bad : new String[] {"A2", "A5", "A9", "U:butterflies", "G:butterflies", "A99"}) {
             AtlasException e = invalid(() -> custom.add(bad, "Neptis sankara", null));
             assertThat(e.code()).as(bad).isEqualTo("invalid");
             assertThat(e.getMessage()).isEqualTo("Choose the species' family.");
+        }
+        for (String none : new String[] {null, "", " "}) {
+            AtlasException e = invalid(() -> custom.add(none, "Neptis sankara", null));
+            assertThat(e.code()).as(none).isEqualTo("place_needed");
+            assertThat(e.getMessage()).isEqualTo("Choose the family for the new genus Neptis.");
         }
         assertThat(rows(library.database(), "SELECT COUNT(*) FROM taxon WHERE source = 'manual'")).containsExactly("0");
     }
@@ -203,13 +214,13 @@ class CustomSpeciesTest {
                 + " 'user', '2026-10-15T00:00:00Z')");
         TestBundles.retire(library.database(), "A12");
 
-        assertThat(custom.add("A1", "Neptis hylas", null).id()).isEqualTo("U1");
-        assertThat(custom.add("A9", "Papilio polytes", null).id()).isEqualTo("U2");
+        assertThat(custom.add(DANAINAE, "Neptis hylas", null).id()).isEqualTo("U1");
+        assertThat(custom.add("A9", "Papilio polytes", null).id()).as("U2 is the genus Neptis").isEqualTo("U3");
     }
 
     @Test
     void anotherCustomSpeciesNameIsBlockedWithoutCase() {
-        custom.add("A1", "Neptis sankara", "Broad-banded Sailer");
+        custom.add(DANAINAE, "Neptis sankara", "Broad-banded Sailer");
 
         assertThatThrownBy(() -> custom.add("A9", "NEPTIS SANKARA", null)).isInstanceOfSatisfying(NameBlocked.class, e -> {
             assertThat(e.code()).isEqualTo("name_exists");
@@ -220,29 +231,34 @@ class CustomSpeciesTest {
 
     @Test
     void idsAreNeverReusedEvenAfterADelete() {
-        custom.add("A1", "Neptis sankara", null);
-        custom.add("A1", "Neptis soma", null);
+        custom.add("A1", "Danaus sankara", null);
+        custom.add("A1", "Danaus soma", null);
         sql(library.database(), "DELETE FROM taxon_fts WHERE taxon_id = 'U2'");
         sql(library.database(), "DELETE FROM taxon WHERE id = 'U2'");
 
-        assertThat(custom.add("A1", "Neptis nata", null).id()).isEqualTo("U3");
+        assertThat(custom.add("A1", "Danaus nata", null).id()).isEqualTo("U3");
         TestBundles.addManualSpecies(library.database(), "U9", "Something newus");
-        assertThat(custom.add("A1", "Neptis clinia", null).id()).isEqualTo("U10");
+        assertThat(custom.add("A1", "Danaus clinia", null).id()).isEqualTo("U10");
     }
 
     @Test
     void theCheckAnswersWithTheNormalisedNameOrTheReason() {
-        custom.add("A1", "Neptis sankara", null);
+        custom.add(DANAINAE, "Neptis sankara", null);
+        com.butterflyatlas.app.taxa.Placement.View neptis = new com.butterflyatlas.app.taxa.Placement.View("Neptis", false,
+                List.of(new com.butterflyatlas.app.taxa.TaxonViews.Crumb("A1", "family", "Nymphalidae", "Brush-footed Butterflies"),
+                        new com.butterflyatlas.app.taxa.TaxonViews.Crumb("A2", "subfamily", "Danainae", "Milkweed Butterflies"),
+                        new com.butterflyatlas.app.taxa.TaxonViews.Crumb("U2", "genus", "Neptis", null)), null);
 
-        assertThat(custom.check(" neptis  soma ", null)).isEqualTo(new CustomSpecies.Check(true, "Neptis soma", null, null, null));
+        assertThat(custom.check(" neptis  soma ", null)).isEqualTo(new CustomSpecies.Check(true, "Neptis soma", null, null, null,
+                neptis));
         assertThat(custom.check("Neptis", null)).isEqualTo(new CustomSpecies.Check(false, null, "invalid",
-                "Enter the scientific name as genus and species, with a subspecies if you like, e.g. Neptis sankara or Papilio agenor polymnestor.", null));
+                "Enter the scientific name as genus and species, with a subspecies if you like, e.g. Neptis sankara or Papilio agenor polymnestor.", null, null));
         assertThat(custom.check(null, null).code()).isEqualTo("invalid");
         assertThat(custom.check("danaus chrysippus", null)).isEqualTo(new CustomSpecies.Check(false, null, "in_list",
-                "Danaus chrysippus is already in the list as Plain Tiger.", new TaxonRef("A5", "Danaus chrysippus", "Plain Tiger")));
+                "Danaus chrysippus is already in the list as Plain Tiger.", new TaxonRef("A5", "Danaus chrysippus", "Plain Tiger"), null));
         assertThat(custom.check("neptis sankara", null)).isEqualTo(new CustomSpecies.Check(false, null, "name_exists",
-                "You already added Neptis sankara.", new TaxonRef("U1", "Neptis sankara", null)));
+                "You already added Neptis sankara.", new TaxonRef("U1", "Neptis sankara", null), null));
         assertThat(custom.check("neptis sankara", "U1")).as("its own name, on rename")
-                .isEqualTo(new CustomSpecies.Check(true, "Neptis sankara", null, null, null));
+                .isEqualTo(new CustomSpecies.Check(true, "Neptis sankara", null, null, null, neptis));
     }
 }

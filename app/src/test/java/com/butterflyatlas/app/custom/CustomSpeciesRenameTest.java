@@ -45,7 +45,8 @@ class CustomSpeciesRenameTest {
         library = TestBundles.fixtureLibrary(dir);
         photos = new PhotoStore(() -> library, new ImageIoPhotoProcessor(), clock, id -> { });
         custom = new CustomSpecies(() -> library, new TaxonService(() -> library.database()), clock);
-        custom.add("A1", "Neptis sankara", "Broad-banded Sailer");
+        // made before custom species went into their genera: renamed and deleted the old way
+        TestBundles.addLegacyCustom(library.database(), "U1", "Neptis sankara", "Broad-banded Sailer", "A1");
     }
 
     private Photo add(String taxonId) {

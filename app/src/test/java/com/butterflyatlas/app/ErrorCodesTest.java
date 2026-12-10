@@ -45,5 +45,8 @@ class ErrorCodesTest {
         assertThat(ErrorCodes.EXISTING_LIBRARY).isEqualTo("existing_library");
         assertThat(ErrorCodes.INSIDE_LIBRARY).isEqualTo("inside_library");
         assertThat(ErrorCodes.CURRENT_LIBRARY).isEqualTo("current_library");
+        assertThat(ErrorCodes.PLACE_NEEDED).isEqualTo("place_needed");
+        assertThat(ErrorCodes.BAD_PLACE).isEqualTo("bad_place");
+        assertThat(ErrorCodes.NOTHING_TO_PLACE).isEqualTo("nothing_to_place");
     }
 }
