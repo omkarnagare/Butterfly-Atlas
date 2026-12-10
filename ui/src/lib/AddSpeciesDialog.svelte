@@ -18,8 +18,8 @@
    * `subfamilyId` pre-set the new genus' place (from the page). On success `onAdded(detail)` gets the new TaxonDetail.
    * Add (or Enter) before the name has an answer, or after a check failed, checks it at once and then goes on or shows
    * the answer. While a save is on its way the fields are read-only and a second submit does nothing.
-   * With `taxon` (a custom species' TaxonDetail) it renames it instead (a new genus starts from its family), and
-   * `onAdded(detail)` gets the species as renamed. While a save is on its way the dialog can't be closed.
+   * With `taxon` (a custom species' TaxonDetail) it renames it instead (a new genus starts from its family; `name`, when
+   * given, is the name suggested, as from an update's result), and `onAdded(detail)` gets the species as renamed. While a save is on its way the dialog can't be closed.
    */
   let {
     name: initial = '', taxon = null, familyId = null, subfamilyId = null, onAdded, onClose, returnFocus = undefined,
@@ -32,7 +32,7 @@
   const startFamily = untrack(() => (renaming ? taxon.familyId ?? null : familyId));
   const startSubfamily = untrack(() => (renaming ? null : subfamilyId));
 
-  let name = $state(untrack(() => (renaming ? taxon.name : initial)));
+  let name = $state(untrack(() => (renaming ? initial || taxon.name : initial)));
   let common = $state(untrack(() => (renaming ? taxon.common ?? '' : '')));
   // The check's answer and the text it was for (`for`); null while there is none (empty, waiting, asking or failed).
   let check = $state(null);
