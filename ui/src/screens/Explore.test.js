@@ -226,6 +226,44 @@ test('an empty Custom additions page says so and still offers Add a species', as
   expect(screen.getByRole('button', { name: 'Add a species' })).toBeTruthy();
 });
 
+test.each([
+  ['group', { id: 'G:butterflies', rank: 'group', name: 'Butterflies', family: null, path: [] }],
+  ['family', { id: 'A1', rank: 'family', name: 'Nymphalidae', path: path.slice(0, 1) }],
+  ['subfamily', { id: 'A2', rank: 'subfamily', name: 'Danainae', path: path.slice(0, 2) }],
+  ['tribe', {}],
+  ['genus', { id: 'A4', rank: 'genus', name: 'Danaus', path: [...path, { id: 'A3', rank: 'tribe', name: 'Danaini', common: null }] }],
+])('a %s page\'s header offers Add a species', async (rank, over) => {
+  getTaxon.mockResolvedValue(detail(over));
+  getChildren.mockResolvedValue([]);
+  render(Explore, { id: over.id ?? 'A3' });
+  await screen.findByRole('heading', { level: 1 });
+  await fireEvent.click(screen.getByRole('button', { name: 'Add a species' }));
+  expect(await screen.findByRole('dialog', { name: 'Add a species' })).toBeTruthy();
+});
+
+test('Add a species on a genus page starts the name with the genus; a new genus starts from the page\'s family and subfamily', async () => {
+  getTaxon.mockResolvedValue(detail({ id: 'A4', rank: 'genus', name: 'Danaus', path: [...path, { id: 'A3', rank: 'tribe', name: 'Danaini', common: null }] }));
+  getChildren.mockImplementation(async (id) => ({
+    'G:butterflies': [{ id: 'A1', rank: 'family', name: 'Nymphalidae', common: null, family: 'Nymphalidae', species: { got: 0, total: 1 } }],
+    A1: [{ id: 'A2', rank: 'subfamily', name: 'Danainae', common: null, family: 'Nymphalidae', species: { got: 0, total: 1 } }],
+    A2: [],
+  }[id] ?? []));
+  checkCustomName.mockResolvedValue({ ok: true, name: 'Athymodes nana', placement: { genus: 'Athymodes', newGenus: true, path: [] } });
+  render(Explore, { id: 'A4' });
+  await screen.findByRole('heading', { level: 1, name: 'Danaus' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Add a species' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add a species' });
+  const name = within(dialog).getByRole('textbox', { name: 'Scientific name' });
+  expect(name.value).toBe('Danaus ');
+  // only the genus so far: nothing checked yet, so no complaint about the name
+  expect(checkCustomName).not.toHaveBeenCalled();
+  expect([name.selectionStart, name.selectionEnd]).toEqual([7, 7]);
+
+  await fireEvent.input(name, { target: { value: 'Athymodes nana' } });
+  expect((await within(dialog).findByRole('radio', { name: 'Nymphalidae' })).checked).toBe(true);
+  expect((await within(dialog).findByRole('radio', { name: 'Danainae' })).checked).toBe(true);
+});
+
 const family = () => detail({ id: 'A1', rank: 'family', name: 'Nymphalidae', common: 'Brush-footed Butterflies', path: path.slice(0, 1) });
 const top = () => detail({ id: 'G:butterflies', rank: 'group', name: 'Butterflies', family: null, path: [] });
 const chipNames = (container) => [...container.querySelectorAll('.ex-filter .fchip, .ex-filter [data-chip]')].map((c) => c.textContent);

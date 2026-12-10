@@ -88,3 +88,13 @@ test('a Next on your list tile shows the outline butterfly over a strip of grass
   expect(grid.container.querySelector('.cover svg.bf-out')).not.toBeNull();
   expect(grid.container.querySelector('.meadow')).toBeNull();
 });
+
+test('a subspecies (a custom species under its species) carries a small "subspecies" label', () => {
+  const taxon = { id: 'U3', rank: 'species', name: 'Papilio agenor polymnestor', common: null, family: 'Papilionidae', active: true, source: 'manual',
+    subspeciesOf: 'A90', species: { got: 0, total: 1 } };
+  const { unmount } = render(SpeciesCard, { taxon });
+  expect(screen.getByText('subspecies').classList.contains('badge')).toBe(true);
+  unmount();
+  render(SpeciesCard, { taxon: { ...taxon, subspeciesOf: null } });
+  expect(screen.queryByText('subspecies')).toBeNull();
+});

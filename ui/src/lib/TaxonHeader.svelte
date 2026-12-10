@@ -8,7 +8,8 @@
   /**
    * Explore page header: rank, title, progress; `extra` renders under the progress (view switch). Custom additions has
    * its group's name as eyebrow (its rank label is its own name); a progress line shows only while
-   * there are species to count.
+   * there are species to count. A custom genus carries the Custom badge; a genus shown only because it holds custom
+   * species (`active` false) is "No longer in the list".
    */
   let { taxon, extra } = $props();
   let n = $derived(names(taxon));
@@ -22,6 +23,12 @@
     <div class="eyebrow">{eyebrow}</div>
     <h1 class:bn={n.titleLatin} use:morphInto>{n.title}</h1>
     {#if n.sub}<div class="cn">{n.sub}</div>{/if}
+    {#if taxon.source === 'manual' || taxon.active === false}
+      <div class="th-badges">
+        {#if taxon.source === 'manual'}<span class="badge custom">Custom</span>{/if}
+        {#if taxon.active === false}<span class="badge">No longer in the list</span>{/if}
+      </div>
+    {/if}
   </div>
   <div class="xstat">
     {#if taxon.species.total}
@@ -31,3 +38,7 @@
     {@render extra?.()}
   </div>
 </div>
+
+<style>
+  .th-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+</style>

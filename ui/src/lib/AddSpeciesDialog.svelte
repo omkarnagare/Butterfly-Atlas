@@ -43,6 +43,7 @@
   let busy = $state(false);
   // Where the new genus goes, as GenusPlace has it (null until it has said).
   let place = $state(null);
+  let nameInput = $state(null);
   let timer;
   let controller;
 
@@ -96,8 +97,13 @@
     schedule();
   }
 
+  // A genus alone ("Danaus ", from a genus page) waits for the species to be typed: it is not checked yet, and the
+  // caret starts after it.
+  const genusOnly = (text) => /^\S+\s+$/.test(text);
+
   onMount(() => {
-    if (name.trim()) schedule(true);
+    if (name.trim() && !genusOnly(name)) schedule(true);
+    if (!renaming && initial && document.activeElement === nameInput) nameInput.setSelectionRange(name.length, name.length);
     return stopChecking;
   });
 
@@ -169,7 +175,7 @@
 <Dialog title={renaming ? 'Rename species' : 'Add a species'} onClose={close} {returnFocus}>
   <form class="as-form" onsubmit={save} novalidate>
     <label class="lbl2" for="{uid}-name">Scientific name</label>
-    <input class="field bn" id="{uid}-name" value={name} oninput={onNameInput} data-autofocus maxlength="200" readonly={busy}
+    <input class="field bn" id="{uid}-name" bind:this={nameInput} value={name} oninput={onNameInput} data-autofocus maxlength="200" readonly={busy}
            autocomplete="off" spellcheck="false" placeholder="Genus and species (subspecies optional), e.g. Neptis sankara" aria-describedby="{uid}-check" />
     <div id="{uid}-check" role="status" class="as-check">
       {#if blocked}

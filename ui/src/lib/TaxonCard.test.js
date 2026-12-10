@@ -41,3 +41,15 @@ test('a band in the family colour carries the flock, or the outline butterfly be
   expect(band.querySelector('svg.bf-out')).not.toBeNull();
   expect(band.querySelector('.nf').textContent).toBe('Nothing photographed yet');
 });
+
+test('a custom genus carries the Custom badge; a genus no longer in the list says so', () => {
+  const genus = { id: 'U7', rank: 'genus', name: 'Athymodes', common: null, family: 'Nymphalidae', active: true, source: 'manual', species: { got: 0, total: 1 } };
+  const { unmount } = render(TaxonCard, { taxon: genus });
+  expect(screen.getByText('Custom').classList.contains('badge')).toBe(true);
+  expect(screen.queryByText('No longer in the list')).toBeNull();
+  unmount();
+
+  render(TaxonCard, { taxon: { ...genus, id: 'A60', name: 'Athyma', source: 'official', active: false } });
+  expect(screen.getByText('No longer in the list').classList.contains('badge')).toBe(true);
+  expect(screen.queryByText('Custom')).toBeNull();
+});

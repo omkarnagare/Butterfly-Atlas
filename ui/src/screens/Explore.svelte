@@ -60,7 +60,16 @@
   // What opened the Add dialog, for focus when it closes (a plain variable: it is read as the dialog goes away).
   let opener = null;
 
-  // The Custom additions card always comes last, after the families.
+  // Add a species in the header of every page from the group down to a genus (design E3), filled in from the page: the
+  // family and subfamily a new genus starts from, and on a genus page the name box starting with the genus.
+  const ADDS_FROM = ['group', 'additions', 'family', 'subfamily', 'tribe', 'genus'];
+  let addFrom = $derived.by(() => {
+    if (!taxon || !ADDS_FROM.includes(taxon.rank)) return null;
+    const at = (rank) => (taxon.rank === rank ? taxon.id : taxon.path?.find((crumb) => crumb.rank === rank)?.id ?? null);
+    return { familyId: at('family'), subfamilyId: at('subfamily'), name: taxon.rank === 'genus' ? `${taxon.name} ` : '' };
+  });
+
+  // The Custom additions card (only while custom species wait there to be placed) always comes last, after the families.
   let cards = $derived([...children.filter((c) => c.rank !== 'additions'), ...children.filter((c) => c.rank === 'additions')]);
 
   function openAdd(from) {
@@ -129,7 +138,7 @@
     <Breadcrumbs path={taxon.path} current={taxon} />
     <TaxonHeader {taxon}>
       {#snippet extra()}
-        {#if taxon.rank === 'additions'}
+        {#if addFrom}
           <button class="btn" type="button" onclick={(e) => openAdd(e.currentTarget)}>Add a species</button>
         {/if}
         {#if !filtered}
@@ -177,7 +186,8 @@
     {/key}
   {/if}
   {#if adding}
-    <AddSpeciesDialog onAdded={added} onClose={() => (adding = false)} returnFocus={() => opener} />
+    <AddSpeciesDialog name={addFrom?.name ?? ''} familyId={addFrom?.familyId ?? null} subfamilyId={addFrom?.subfamilyId ?? null}
+                      onAdded={added} onClose={() => (adding = false)} returnFocus={() => opener} />
   {/if}
 {:else}
   <p class="muted loading" role="status">Opening…</p>
