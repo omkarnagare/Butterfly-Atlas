@@ -54,7 +54,7 @@ class RestingBaskingMigrationTest {
     }
 
     private Database migrate() {
-        Database db = Database.open(file());
+        Database db = Database.open(file(), "18");
         assertThat(Database.newestSchemaVersion(file())).hasValue(18);
         return db;
     }
