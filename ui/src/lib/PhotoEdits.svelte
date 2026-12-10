@@ -82,7 +82,7 @@
   const remove = () => takeOut((photoId) => deletePhotos([photoId]), 'Photo moved to Recently deleted.');
   // A species just added from the picker (`how.added`) exists even if the move fails: the message says so.
   const moveTo = (hit, how) => takeOut((photoId) => movePhotos([photoId], hit.id), `Photo moved to ${hit.common || hit.name}.`,
-    (m) => (how?.added ? addedButFailed(hit, m) : m));
+    (m) => (how?.added ? addedButFailed(hit, m, how.under) : m));
 </script>
 
 <h3>Tags</h3>

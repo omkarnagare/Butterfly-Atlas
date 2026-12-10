@@ -334,7 +334,8 @@ test('a species added from Move, whose move then fails, is named in the viewerâ€
   search.mockResolvedValue([]);
   getChildren.mockResolvedValue([{ id: 'A1', rank: 'family', name: 'Nymphalidae', common: null, family: 'Nymphalidae', species: { got: 0, total: 1 } }]);
   checkCustomName.mockResolvedValue({ ok: true, name: 'Neptis sankara' });
-  addCustomSpecies.mockResolvedValue({ id: 'U3', rank: 'species', name: 'Neptis sankara', common: null, family: 'Nymphalidae', source: 'manual' });
+  addCustomSpecies.mockResolvedValue({ id: 'U3', rank: 'species', name: 'Neptis sankara', common: null, family: 'Nymphalidae', source: 'manual',
+    path: [{ id: 'G:butterflies', rank: 'group', name: 'Butterflies' }, { id: 'A44', rank: 'genus', name: 'Neptis' }] });
   movePhotos.mockRejectedValue(new Error('That species folder is read-only.'));
   open();
 
@@ -345,7 +346,7 @@ test('a species added from Move, whose move then fails, is named in the viewerâ€
   await vi.waitFor(() => expect(within(dialog).getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
 
-  expect((await screen.findByRole('alert')).textContent).toBe('Neptis sankara was added to Custom additions. That species folder is read-only.');
+  expect((await screen.findByRole('alert')).textContent).toBe('Neptis sankara was added to the genus Neptis. That species folder is read-only.');
   expect(movePhotos).toHaveBeenCalledWith([3], 'U3');
   expect(screen.queryByRole('combobox')).toBeNull();
 });

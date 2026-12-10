@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
-import SpeciesPicker from './SpeciesPicker.svelte';
+import SpeciesPicker, { addedButFailed } from './SpeciesPicker.svelte';
 import { addCustomSpecies, checkCustomName, getChildren, search } from './api.js';
 
 vi.mock('./api.js', () => ({ search: vi.fn(), addCustomSpecies: vi.fn(), checkCustomName: vi.fn(), getChildren: vi.fn(), renameCustomSpecies: vi.fn() }));
@@ -61,7 +61,8 @@ test('typing clears the old results so Enter cannot pick a stale one, and the co
 
 const sankara = {
   id: 'U3', rank: 'species', name: 'Neptis sankara', common: 'Broad-banded Sailer', family: 'Nymphalidae', familyId: 'A1', source: 'manual',
-  active: true, species: { got: 0, total: 1 }, path: [], synonyms: [], searchWords: [],
+  active: true, species: { got: 0, total: 1 }, synonyms: [], searchWords: [],
+  path: [{ id: 'G:butterflies', rank: 'group', name: 'Butterflies' }, { id: 'A1', rank: 'family', name: 'Nymphalidae' }, { id: 'A44', rank: 'genus', name: 'Neptis' }],
 };
 
 test('with nothing found for two words it offers to add them as a custom species, and the new one is picked', async () => {
@@ -90,7 +91,7 @@ test('with nothing found for two words it offers to add them as a custom species
 
   await vi.waitFor(() => expect(onPick).toHaveBeenCalledWith({
     id: 'U3', rank: 'species', name: 'Neptis sankara', common: 'Broad-banded Sailer', family: 'Nymphalidae', source: 'manual',
-  }, { added: true }));
+  }, { added: true, under: { id: 'A44', rank: 'genus', name: 'Neptis' } }));
   expect(screen.queryByRole('dialog', { name: 'Add a species' })).toBeNull();
 });
 
@@ -112,14 +113,46 @@ test('a click on the add row opens the dialog too; Escape closes only it and foc
   await vi.waitFor(() => expect(document.activeElement).toBe(input));
 });
 
-test('no add row while something matches, or for one word or more than three', async () => {
-  search.mockResolvedValueOnce([hit('A6', 'species', 'Danaus genutia', 'Striped Tiger')]).mockResolvedValue([]);
+test('the add row shows below the results when none of them is that name (a search word matched), and is reached with the arrows', async () => {
+  search.mockResolvedValue([{ ...hit('A90', 'species', 'Papilio agenor', 'Great Mormon'), matchKind: 'word', matched: 'polymnestor' }]);
   render(SpeciesPicker, { onPick: vi.fn(), onClose: vi.fn() });
   const input = screen.getByRole('combobox', { name: 'Species' });
 
-  await fireEvent.input(input, { target: { value: 'striped tiger' } });
-  await screen.findByRole('option', { name: /Striped Tiger/ });
-  expect(screen.queryByRole('option', { name: /as a custom species/ })).toBeNull();
+  await fireEvent.input(input, { target: { value: 'Papilio agenor polymnestor' } });
+  const row = await screen.findByRole('option', { name: 'Add “Papilio agenor polymnestor” as a custom species' });
+  const options = screen.getAllByRole('option');
+  expect(options.map((o) => o.textContent.trim())).toEqual(['Great MormonPapilio agenor', 'Add “Papilio agenor polymnestor” as a custom species']);
+  expect(options[0].getAttribute('aria-selected')).toBe('true');
+  expect(row.getAttribute('aria-selected')).toBe('false');
+  expect(screen.getByRole('status').textContent).toBe('1 species');
+  await fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(row.getAttribute('aria-selected')).toBe('true');
+  expect(input.getAttribute('aria-activedescendant')).toBe(row.id);
+  await fireEvent.keyDown(input, { key: 'Enter' });
+  const dialog = await screen.findByRole('dialog', { name: 'Add a species' });
+  expect(within(dialog).getByRole('textbox', { name: 'Scientific name' }).value).toBe('Papilio agenor polymnestor');
+});
+
+test('no add row when a result is that very name: its scientific name, a synonym matched, or its common name (any case, spaces)', async () => {
+  const input = () => screen.getByRole('combobox', { name: 'Species' });
+  render(SpeciesPicker, { onPick: vi.fn(), onClose: vi.fn() });
+  const cases = [
+    [' papilio  AGENOR ', [hit('A90', 'species', 'Papilio agenor', 'Great Mormon')]],
+    ['euploea core', [{ ...hit('A120', 'species', 'Euploea coreta', 'Common Crow'), matchKind: 'synonym', matched: 'Euploea core' }]],
+    ['striped tiger', [hit('A6', 'species', 'Danaus genutia', 'Striped Tiger')]],
+  ];
+  for (const [text, found] of cases) {
+    search.mockResolvedValueOnce(found);
+    await fireEvent.input(input(), { target: { value: text } });
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe('1 species'));
+    expect(screen.queryByRole('option', { name: /as a custom species/ })).toBeNull();
+  }
+});
+
+test('no add row for one word or more than three', async () => {
+  search.mockResolvedValue([]);
+  render(SpeciesPicker, { onPick: vi.fn(), onClose: vi.fn() });
+  const input = screen.getByRole('combobox', { name: 'Species' });
   for (const text of ['xyzzy', 'a b c d']) {
     await fireEvent.input(input, { target: { value: text } });
     expect(await screen.findByText(`No species matches “${text}”.`)).toBeTruthy();
@@ -140,12 +173,20 @@ async function addThroughPicker(onPick) {
   await fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
 }
 
-test('a species added but then refused by the move says it was added, and why the move failed', async () => {
+test('a species added but then refused by the move says where it was added, and why the move failed', async () => {
   const onPick = vi.fn().mockRejectedValue(new Error('That species folder is read-only.'));
   await addThroughPicker(onPick);
 
-  expect((await screen.findByRole('alert')).textContent).toBe('Neptis sankara was added to Custom additions. That species folder is read-only.');
+  expect((await screen.findByRole('alert')).textContent).toBe('Neptis sankara was added to the genus Neptis. That species folder is read-only.');
   expect(screen.getByRole('dialog', { name: 'Move to another species' })).toBeTruthy();
+});
+
+test('where an added species went, in words: its genus, Custom additions (before the custom species are placed), or another group', () => {
+  const name = { name: 'Neptis sankara' };
+  expect(addedButFailed(name, 'Why.', { rank: 'genus', name: 'Neptis' })).toBe('Neptis sankara was added to the genus Neptis. Why.');
+  expect(addedButFailed(name, 'Why.', { rank: 'additions', name: 'Custom additions' })).toBe('Neptis sankara was added to Custom additions. Why.');
+  expect(addedButFailed(name, 'Why.', { rank: 'tribe', name: 'Neptini' })).toBe('Neptis sankara was added under Neptini. Why.');
+  expect(addedButFailed(name, 'Why.')).toBe('Neptis sankara was added. Why.');
 });
 
 test('no add row when the name typed is the species the photos are already on (any case, extra spaces), and it says so', async () => {

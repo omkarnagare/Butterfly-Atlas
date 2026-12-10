@@ -1,6 +1,13 @@
 <script module>
-  /** What a host says when a species was added from the picker but the move or assignment after it failed. */
-  export const addedButFailed = (hit, message) => `${hit.name} was added to Custom additions. ${message}`;
+  /**
+   * What a host says when a species was added from the picker but the move or assignment after it failed, naming where
+   * it went (`under`: the last crumb of its path, given with the pick as `how.under`).
+   */
+  export function addedButFailed(hit, message, under = null) {
+    const where = !under ? '' : under.rank === 'genus' ? ' to the genus ' + under.name
+      : under.rank === 'additions' ? ' to Custom additions' : ' under ' + under.name;
+    return `${hit.name} was added${where}. ${message}`;
+  }
 </script>
 
 <script>
@@ -12,10 +19,12 @@
 
   /**
    * Choose a species by typing (the search API, species only): for moving photos and assigning import items. When
-   * nothing matches two or three words (a name like "Neptis sankara" or "Papilio agenor polymnestor"), a row offers to add them as a custom species: the Add
-   * dialog opens pre-filled over the picker, and the species added is picked at once as a search hit would be, with
-   * `onPick(hit, { added: true })`. Not offered when the text is the name of the species the photos are on (`exclude`),
-   * which the status then says. If the pick then throws, the message says the species was added (a host that shows its
+   * two or three words (a name like "Neptis sankara" or "Papilio agenor polymnestor") are not the scientific name of
+   * any result, nor a synonym it matched, nor its common name (case and spaces aside), a row below the results offers
+   * to add them as a custom species (design E9): the Add dialog opens pre-filled over the picker, and the species added
+   * is picked at once as a search hit would be, with `onPick(hit, { added: true, under })` (`under`: where it went, the
+   * last crumb of its path). Not offered when the text is the name of the species the photos are on (`exclude`), which
+   * the status then says. If the pick then throws, the message says where the species was added (a host that shows its
    * own error uses addedButFailed).
    */
   let { title = 'Move to another species', exclude = null, onPick, onClose } = $props();
@@ -25,6 +34,8 @@
   let results = $state([]);
   // Whether the text typed is the excluded species' (the one the photos are on) name or common name: then it exists.
   let foundExcluded = $state(false);
+  // Whether a species found is the text typed: its scientific name, a synonym it matched, or its common name.
+  let foundExact = $state(false);
   const same = (a, b) => !!a && !!b && a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
   let selected = $state(0);
   let status = $state('idle');
@@ -65,6 +76,8 @@
       if (wanted !== query.trim()) return;
       results = found.filter((hit) => hit.rank === 'species' && hit.id !== exclude).slice(0, 30);
       foundExcluded = exclude !== null && found.some((hit) => hit.id === exclude && (same(hit.name, wanted) || same(hit.common, wanted)));
+      foundExact = found.some((hit) => hit.rank === 'species'
+        && (same(hit.name, wanted) || same(hit.common, wanted) || (hit.matchKind === 'synonym' && same(hit.matched, wanted))));
       selected = 0;
       searched = wanted;
       status = 'done';
@@ -80,7 +93,7 @@
   // collapsed: what the add row offers.
   const SPECIES_NAME = /^\p{L}+ \p{L}+(-\p{L}+)*( \p{L}+(-\p{L}+)*)?$/u;
   let spaced = $derived(searched.replace(/\s+/g, ' '));
-  let addable = $derived(status === 'done' && !results.length && !foundExcluded && SPECIES_NAME.test(spaced) ? spaced : null);
+  let addable = $derived(status === 'done' && !foundExact && !foundExcluded && SPECIES_NAME.test(spaced) ? spaced : null);
   let count = $derived(results.length + (addable ? 1 : 0));
 
   $effect(() => {
@@ -95,7 +108,7 @@
     try {
       await (how ? onPick(hit, how) : onPick(hit));
     } catch (e) {
-      error = how?.added ? addedButFailed(hit, e.message) : e.message;
+      error = how?.added ? addedButFailed(hit, e.message, how.under) : e.message;
     } finally {
       picking = false;
     }
@@ -105,7 +118,8 @@
   async function added(detail) {
     adding = false;
     const { id, rank, name, common, family, source } = detail;
-    await pick({ id, rank, name, common, family, source }, { added: true });
+    const last = detail.path?.at(-1);
+    await pick({ id, rank, name, common, family, source }, { added: true, under: last ? { id: last.id, rank: last.rank, name: last.name } : null });
   }
 
   function onKeydown(event) {
@@ -118,7 +132,7 @@
     } else if (event.key === 'Enter' && results[selected]) {
       event.preventDefault();
       pick(results[selected]);
-    } else if (event.key === 'Enter' && addable) {
+    } else if (event.key === 'Enter' && addable && selected === results.length) {
       event.preventDefault();
       adding = true;
     }
@@ -141,7 +155,8 @@
     {/each}
     {#if addable}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class="res sel" id="{uid}-0" tabindex="-1" role="option" aria-selected="true" onclick={() => (adding = true)}>
+      <div class="res" id="{uid}-{results.length}" tabindex="-1" role="option" aria-selected={selected === results.length} class:sel={selected === results.length}
+           onclick={() => (adding = true)} onmousemove={() => (selected = results.length)}>
         <span class="tx">Add “{addable}” as a custom species</span>
       </div>
     {/if}
