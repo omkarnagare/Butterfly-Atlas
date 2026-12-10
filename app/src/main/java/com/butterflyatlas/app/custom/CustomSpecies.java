@@ -279,7 +279,7 @@ public final class CustomSpecies {
             return renamed;
         }, () -> {
             files.undo();
-            made.reversed().forEach(folder -> SpeciesFiles.removeIfEmpty(lib.folder(), folder));
+            made.forEach(folder -> SpeciesFiles.removeIfEmpty(lib.folder(), folder)); // deepest first
         });
         if (moved) {
             files.removeOldFolder();
@@ -290,7 +290,10 @@ public final class CustomSpecies {
         return taxa.taxon(id);
     }
 
-    /** The folders above a species' new folder (up to {@code images/}, not included) that are not there yet. */
+    /**
+     * The folders above a species' new folder (up to {@code images/}, not included) that are not there yet, deepest first
+     * (the order an undo removes them in).
+     */
     private static List<String> newParents(Library lib, String folder) {
         List<String> missing = new ArrayList<>();
         int end = folder.lastIndexOf('/', folder.length() - 2);

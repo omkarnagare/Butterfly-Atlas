@@ -305,6 +305,21 @@ class CustomSpeciesPlacementTest {
     }
 
     @Test
+    void aRenameThatFailsAfterMakingNewFoldersLeavesNoneOfThem() throws Exception {
+        custom.add(CustomSpecies.Place.NONE, "Papilio agenor", null);
+        Photo first = add("U1");
+        Photo second = add("U1");
+        Files.delete(file(second.relPath())); // the second move fails once the first has made the new folders
+
+        assertThatThrownBy(() -> custom.rename("U1", "Athymodes agenor", null, new CustomSpecies.Place("A1", "A2", "A3")))
+                .isInstanceOfSatisfying(AtlasException.class, e -> assertThat(e.kind()).isEqualTo(AtlasException.Kind.NOT_FOUND));
+
+        assertThat(file(first.relPath())).as("put back").exists();
+        assertThat(file("images/Nymphalidae")).as("every folder the rename made is gone, deepest first").doesNotExist();
+        assertThat(rows("SELECT COUNT(*) FROM taxon WHERE source = 'manual'")).containsExactly("1");
+    }
+
+    @Test
     void aRenameNotTakenBackLeavesNoNewFoldersBehind() throws Exception {
         custom.add(CustomSpecies.Place.NONE, "Papilio agenor", null);
         Photo photo = add("U1");
