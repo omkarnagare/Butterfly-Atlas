@@ -85,7 +85,6 @@ test('with nothing found for two words it offers to add them as a custom species
 
   const dialog = await screen.findByRole('dialog', { name: 'Add a species' });
   expect(within(dialog).getByRole('textbox', { name: 'Scientific name' }).value).toBe('Neptis sankara');
-  await fireEvent.click((await within(dialog).findAllByRole('radio'))[0]);
   await vi.waitFor(() => expect(within(dialog).getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
 
@@ -137,7 +136,6 @@ async function addThroughPicker(onPick) {
   await fireEvent.input(screen.getByRole('combobox', { name: 'Species' }), { target: { value: 'Neptis sankara' } });
   await fireEvent.click(await screen.findByRole('option', { name: /as a custom species/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a species' });
-  await fireEvent.click((await within(dialog).findAllByRole('radio'))[0]);
   await vi.waitFor(() => expect(within(dialog).getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
 }

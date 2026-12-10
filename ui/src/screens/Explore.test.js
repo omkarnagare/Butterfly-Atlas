@@ -167,12 +167,11 @@ test('at group level the Custom additions card comes last after the families; em
 
   await fireEvent.click(add);
   const dialog = await screen.findByRole('dialog', { name: 'Add a species' });
-  await fireEvent.click((await screen.findAllByRole('radio'))[0]);
   await fireEvent.input(screen.getByRole('textbox', { name: 'Scientific name' }), { target: { value: 'Neptis sankara' } });
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-  expect(addCustomSpecies).toHaveBeenCalledWith({ familyId: 'A1', name: 'Neptis sankara', common: null });
+  expect(addCustomSpecies).toHaveBeenCalledWith({ name: 'Neptis sankara', common: null });
   await vi.waitFor(() => expect(window.location.hash).toBe('#/species/U1'));
   expect(dialog.isConnected).toBe(false);
 });

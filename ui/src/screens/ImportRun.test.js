@@ -1217,7 +1217,6 @@ async function addFromPicker(dialog) {
   await fireEvent.input(within(dialog).getByRole('combobox'), { target: { value: 'Neptis sankara' } });
   await fireEvent.click(await within(dialog).findByRole('option', { name: 'Add “Neptis sankara” as a custom species' }));
   const add = await screen.findByRole('dialog', { name: 'Add a species' });
-  await fireEvent.click((await within(add).findAllByRole('radio'))[0]);
   await vi.waitFor(() => expect(within(add).getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(within(add).getByRole('button', { name: 'Add' }));
 }

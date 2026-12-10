@@ -342,7 +342,6 @@ test('a species added from Move, whose move then fails, is named in the viewerâ€
   await fireEvent.input(screen.getByRole('combobox', { name: 'Species' }), { target: { value: 'Neptis sankara' } });
   await fireEvent.click(await screen.findByRole('option', { name: /as a custom species/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a species' });
-  await fireEvent.click((await within(dialog).findAllByRole('radio'))[0]);
   await vi.waitFor(() => expect(within(dialog).getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
 
