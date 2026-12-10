@@ -285,7 +285,7 @@ public final class CustomSpecies {
             files.removeOldFolder();
         }
         if (emptied[0] != null) {
-            SpeciesFiles.removeIfEmpty(lib.folder(), emptied[0]);
+            SpeciesFiles.removeEmptyWithParents(lib.folder(), emptied[0]);
         }
         return taxa.taxon(id);
     }
@@ -324,7 +324,7 @@ public final class CustomSpecies {
             folders = deletedRow(lib, id, change);
             change.committed();
         }
-        folders.forEach(folder -> SpeciesFiles.removeIfEmpty(lib.folder(), folder));
+        folders.forEach(folder -> SpeciesFiles.removeEmptyWithParents(lib.folder(), folder));
     }
 
     /** Deletes the row; returns its folder and, when a custom genus went with it, the genus' folder. */

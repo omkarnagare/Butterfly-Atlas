@@ -209,8 +209,8 @@ class CustomSpeciesPlacementTest {
         assertThat(rows("SELECT rel_path FROM image WHERE id = " + photo.id())).containsExactly(now + "Danaus_agenor_01.jpg");
         assertThat(Files.readAllBytes(file(now + "Danaus_agenor_01.jpg"))).isEqualTo(bytes);
         assertThat(file(old)).doesNotExist();
-        assertThat(file("images/Papilionidae/Papilioninae/Papilio")).as("an official genus' folder is not ours to remove")
-                .exists();
+        assertThat(file("images/Papilionidae")).as("the folders above it, emptied, go with it").doesNotExist();
+        assertThat(file("images")).exists();
         assertThat(taxa.taxon("A9").species()).isEqualTo(new Count(0, 3));
         assertThat(taxa.taxon("A4").species()).isEqualTo(new Count(1, 3));
     }
@@ -269,10 +269,27 @@ class CustomSpeciesPlacementTest {
 
         custom.delete("U3");
         assertThat(rows("SELECT id FROM taxon WHERE source = 'manual'")).isEmpty();
-        assertThat(file("images/Nymphalidae/Danainae/Athymodes")).doesNotExist();
-        assertThat(file("images/Nymphalidae/Danainae")).as("an official subfamily's folder stays").exists();
+        assertThat(file("images/Nymphalidae")).as("the folders above it, emptied, go with it").doesNotExist();
+        assertThat(file("images")).exists();
         assertThat(rows("SELECT kind FROM change_log WHERE kind LIKE 'custom.genus.%' ORDER BY id"))
                 .containsExactly("custom.genus.added", "custom.genus.removed");
+    }
+
+    @Test
+    void aRenameAwayRemovesTheEmptiedFoldersAboveUpToOneHoldingAnotherFile() throws Exception {
+        custom.add(CustomSpecies.Place.NONE, "Tirumala sankara", null);
+        Photo photo = add("U1");
+        String genus = "images/Nymphalidae/Danainae/Danaini/Tirumala/";
+        assertThat(photo.relPath()).startsWith(genus + "Tirumala_sankara_[U1]/");
+        Files.writeString(file(genus + ".DS_Store"), "finder"); // clutter: does not keep a folder
+        Files.writeString(file("images/Nymphalidae/Danainae/notes.txt"), "mine");
+
+        custom.rename("U1", "Papilio sankara", null);
+
+        assertThat(file(genus)).as("emptied but for clutter").doesNotExist();
+        assertThat(file("images/Nymphalidae/Danainae/Danaini")).doesNotExist();
+        assertThat(file("images/Nymphalidae/Danainae/notes.txt")).as("a folder with another file stays").exists();
+        assertThat(file("images/Papilionidae/Papilioninae/Papilio/Papilio_sankara_[U1]/Papilio_sankara_01.jpg")).exists();
     }
 
     @Test
