@@ -127,6 +127,9 @@
     tribeId = undefined;
   }
 
+  // Each radio's name is the taxon's (and its common name), said in full: its value is only the id.
+  const label = (taxon) => (taxon.common ? `${taxon.name}, ${taxon.common}` : taxon.name);
+
   const guard = (event) => { if (disabled) event.preventDefault(); };
 </script>
 
@@ -142,7 +145,7 @@
       <legend class="lbl2">Family</legend>
       {#each families.items ?? [] as f (f.id)}
         <label class="ropt" style={famStyle(f.name)}>
-          <input type="radio" name="{uid}-family" value={f.id} checked={familyId === f.id} aria-disabled={disabled || undefined}
+          <input type="radio" name="{uid}-family" value={f.id} aria-label={label(f)} checked={familyId === f.id} aria-disabled={disabled || undefined}
                  onclick={guard} onchange={() => chooseFamily(f.id)} />
           <span>{f.name}</span>{#if f.common}<span class="muted gp-cn">{f.common}</span>{/if}
         </label>
@@ -162,7 +165,7 @@
         <legend class="lbl2">Subfamily</legend>
         {#each subfamilies.items as s (s.id)}
           <label class="ropt">
-            <input type="radio" name="{uid}-subfamily" value={s.id} checked={subfamilyId === s.id} aria-disabled={disabled || undefined}
+            <input type="radio" name="{uid}-subfamily" value={s.id} aria-label={label(s)} checked={subfamilyId === s.id} aria-disabled={disabled || undefined}
                    onclick={guard} onchange={() => chooseSubfamily(s.id)} />
             <span>{s.name}</span>{#if s.common}<span class="muted gp-cn">{s.common}</span>{/if}
           </label>
@@ -177,13 +180,13 @@
           <legend class="lbl2">Tribe</legend>
           {#each tribes.items as t (t.id)}
             <label class="ropt">
-              <input type="radio" name="{uid}-tribe" value={t.id} checked={tribeId === t.id} aria-disabled={disabled || undefined}
+              <input type="radio" name="{uid}-tribe" value={t.id} aria-label={label(t)} checked={tribeId === t.id} aria-disabled={disabled || undefined}
                      onclick={guard} onchange={() => (tribeId = t.id)} />
               <span>{t.name}</span>
             </label>
           {/each}
           <label class="ropt">
-            <input type="radio" name="{uid}-tribe" value="" checked={tribeId === null} aria-disabled={disabled || undefined}
+            <input type="radio" name="{uid}-tribe" value="" aria-label="Not sure, directly under the subfamily" checked={tribeId === null} aria-disabled={disabled || undefined}
                    onclick={guard} onchange={() => (tribeId = null)} />
             <span>Not sure</span><span class="muted gp-cn">directly under the subfamily</span>
           </label>

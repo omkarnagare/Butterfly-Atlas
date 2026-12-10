@@ -103,3 +103,19 @@ test('a list that can\'t be read says why, with Retry, and is not taken for an e
   await vi.waitFor(() => expect(document.activeElement).toBe(within(subfamilies).getAllByRole('radio')[0]));
   expect(last(onChange).missing).toBe('Choose the subfamily for the new genus Athymodes.');
 });
+
+test('each radio is named by its taxon (and common name), never by its id', async () => {
+  getChildren.mockImplementation(async (id) => (id === 'A1'
+    ? [{ ...card('A40', 'subfamily', 'Limenitidinae'), common: 'Admirals and Allies' }]
+    : id === 'A40' ? [card('A41', 'tribe', 'Neptini')] : children[id] ?? []));
+  render(GenusPlace, { genus: 'Athymodes', askFamily: true, familyId: 'A1', subfamilyId: 'A40', onChange: vi.fn() });
+  const radios = [
+    await screen.findByRole('radio', { name: 'Nymphalidae, Brush-footed Butterflies' }),
+    await screen.findByRole('radio', { name: 'Riodinidae' }),
+    await screen.findByRole('radio', { name: 'Limenitidinae, Admirals and Allies' }),
+    await screen.findByRole('radio', { name: 'Neptini' }),
+    await screen.findByRole('radio', { name: 'Not sure, directly under the subfamily' }),
+  ];
+  for (const radio of radios) expect(radio.getAttribute('aria-label')).toBeTruthy();
+  expect(radios[2].value).toBe('A40');
+});
