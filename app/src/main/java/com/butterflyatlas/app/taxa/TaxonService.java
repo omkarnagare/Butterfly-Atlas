@@ -120,11 +120,9 @@ public final class TaxonService {
                 .toList();
     }
 
-    /** The visible children, Custom additions only while it has a species shown (Home's families, the tree). */
+    /** The visible children (Custom additions is one only while it has a species shown: Home's families, the tree). */
     private static List<Row> shown(TaxonSnapshot snapshot, Row parent) {
-        return snapshot.visibleChildren(parent.id()).stream()
-                .filter(child -> !TaxonSnapshot.ADDITIONS.equals(child.rank()) || snapshot.count(child.id()).total() > 0)
-                .toList();
+        return snapshot.visibleChildren(parent.id());
     }
 
     private static Row visible(TaxonSnapshot snapshot, String id) {
@@ -140,7 +138,8 @@ public final class TaxonService {
 
     private static TaxonCard card(TaxonSnapshot snapshot, Map<String, Cover> covers, Row row) {
         return new TaxonCard(row.id(), row.rank(), row.name(), row.common(), snapshot.family(row), row.active(),
-                row.source(), snapshot.count(row.id()), "species".equals(row.rank()) ? covers.get(row.id()) : null, row.toSort());
+                row.source(), snapshot.count(row.id()), "species".equals(row.rank()) ? covers.get(row.id()) : null, row.toSort(),
+                snapshot.parentSpecies(row).map(Row::id).orElse(null));
     }
 
     private static TreeNode node(TaxonSnapshot snapshot, Row row) {
@@ -149,19 +148,29 @@ public final class TaxonService {
             kids.add(node(snapshot, child));
         }
         return new TreeNode(row.id(), row.rank(), row.name(), row.common(), snapshot.family(row), row.source(),
-                snapshot.count(row.id()), kids);
+                snapshot.count(row.id()), kids, snapshot.parentSpecies(row).map(Row::id).orElse(null));
     }
 
     private static TaxonDetail detail(Connection c, TaxonSnapshot snapshot, Row row) throws SQLException {
         List<Crumb> path = snapshot.ancestors(row).stream()
                 .map(a -> new Crumb(a.id(), a.rank(), a.name(), a.common())).toList();
         boolean species = "species".equals(row.rank());
+        List<TaxonCard> subspecies = List.of();
+        if (species) {
+            List<Row> rows = snapshot.subspecies(row);
+            Map<String, Cover> covers = rows.isEmpty() ? Map.of() : PhotoQueries.covers(c, row.parentId());
+            subspecies = rows.stream().map(s -> card(snapshot, covers, s)).toList();
+        }
+        Crumb parentSpecies = snapshot.parentSpecies(row).map(p -> new Crumb(p.id(), p.rank(), p.name(), p.common()))
+                .orElse(null);
         return new TaxonDetail(row.id(), row.rank(), row.name(), row.common(), snapshot.family(row), row.familyId(),
                 row.active(), row.source(), path,
                 snapshot.count(row.id()), snapshot.ranksBelow(row), names(c, row.id(), "bundle"),
                 names(c, row.id(), "user"), snapshot.folder(row), snapshot.photoCount(row.id()),
                 species ? PhotoQueries.stages(c, row.id()) : Stages.NONE,
-                species ? PhotoQueries.cover(c, row.id()).orElse(null) : null, row.toSort());
+                species ? PhotoQueries.cover(c, row.id()).orElse(null) : null, row.toSort(), parentSpecies, subspecies,
+                species ? new Count((int) subspecies.stream().filter(s -> s.species().got() > 0).count(), subspecies.size())
+                        : null);
     }
 
     /** A taxon's synonyms of one source ({@code bundle}, or {@code user}: its search words), by name. */

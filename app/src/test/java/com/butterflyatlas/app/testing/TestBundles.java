@@ -123,6 +123,32 @@ public final class TestBundles {
         });
     }
 
+    /**
+     * Adds a custom taxon in the tree as a row only (custom species in their families, contract §3): a species
+     * ({@code Name_[U3]} folder) or a custom genus (its name as its folder) under {@code parentId}, its path through
+     * the parent's, of the family {@code familyId}.
+     */
+    public static void addCustom(Database db, String id, String rank, String name, String parentId, String familyId) {
+        db.write(c -> {
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO taxon (id, parent_id, rank, name, common_name, group_key,"
+                    + " source, ancestor_path, folder_name, active, sort_key, family_id) SELECT ?, id, ?, ?, NULL, 'butterflies',"
+                    + " 'manual', ancestor_path || ? || '/', ?, 1, lower(?), ? FROM taxon WHERE id = ?")) {
+                ps.setString(1, id);
+                ps.setString(2, rank);
+                ps.setString(3, name);
+                ps.setString(4, id);
+                ps.setString(5, FileNames.safe("species".equals(rank) ? name + " [" + id + "]" : name));
+                ps.setString(6, name);
+                ps.setString(7, familyId);
+                ps.setString(8, parentId);
+                if (ps.executeUpdate() != 1) {
+                    throw new IllegalArgumentException("No taxon " + parentId);
+                }
+            }
+            return null;
+        });
+    }
+
     /** Adds a manual species under "Custom additions" (D5), with no family. */
     public static void addManualSpecies(Database db, String id, String name) {
         addManualSpecies(db, id, name, null);

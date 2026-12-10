@@ -64,7 +64,7 @@ class TaxonServiceTest {
         assertThat(taxa.children("A3")).extracting(TaxonCard::id).containsExactly("A4", "A7");
         assertThat(taxa.children("A3")).extracting(TaxonCard::family).containsOnly("Nymphalidae");
         assertThat(taxa.children("A11")).extracting(TaxonCard::id).containsExactly("A14", "A13", "A12");
-        assertThat(taxa.children("G:butterflies")).extracting(TaxonCard::id).containsExactly("A1", "A9", "U:butterflies");
+        assertThat(taxa.children("G:butterflies")).extracting(TaxonCard::id).containsExactly("A1", "A9");
     }
 
     @Test
@@ -177,26 +177,133 @@ class TaxonServiceTest {
     }
 
     @Test
-    void customAdditionsAreAlwaysAChildOfTheGroupLastAndCanBeOpenedEmpty() {
+    void customAdditionsIsShownOnlyWhileItHoldsASpecies() {
+        assertThat(taxa.children("G:butterflies")).extracting(TaxonCard::id).containsExactly("A1", "A9");
+        assertThatThrownBy(() -> taxa.taxon("U:butterflies")).isInstanceOfSatisfying(AtlasException.class,
+                e -> assertThat(e.kind()).isEqualTo(AtlasException.Kind.NOT_FOUND));
+
+        TestBundles.addManualSpecies(db, "U1", "Neptis sankara", "A1");
+        TestBundles.addImage(db, "U1");
         assertThat(taxa.children("G:butterflies")).extracting(TaxonCard::id).containsExactly("A1", "A9", "U:butterflies");
         TaxonCard additions = taxa.children("G:butterflies").get(2);
         assertThat(additions.rank()).isEqualTo("additions");
         assertThat(additions.name()).isEqualTo("Custom additions");
         assertThat(additions.source()).isEqualTo("system");
         assertThat(additions.family()).isNull();
-        assertThat(additions.species()).isEqualTo(new Count(0, 0));
-
-        TaxonDetail empty = taxa.taxon("U:butterflies");
-        assertThat(empty.species()).isEqualTo(new Count(0, 0));
-        assertThat(empty.path()).extracting(TaxonViews.Crumb::id).containsExactly("G:butterflies");
-        assertThat(taxa.children("U:butterflies")).isEmpty();
-
-        TestBundles.addManualSpecies(db, "U1", "Neptis sankara", "A1");
-        TestBundles.addImage(db, "U1");
-        assertThat(taxa.taxon("U:butterflies").species()).isEqualTo(new Count(1, 1));
-        assertThat(taxa.children("G:butterflies").get(2).species()).isEqualTo(new Count(1, 1));
+        assertThat(additions.species()).isEqualTo(new Count(1, 1));
+        assertThat(taxa.taxon("U:butterflies").path()).extracting(TaxonViews.Crumb::id).containsExactly("G:butterflies");
         assertThat(taxa.summary().group().species()).as("the group counts it").isEqualTo(new Count(1, 7));
         assertThat(taxa.taxon("A1").species()).as("its family does not").isEqualTo(new Count(0, 3));
+    }
+
+    @Test
+    void aPlacedCustomSpeciesIsAnOrdinaryChildOfItsGenusCountedUpToTheGroup() {
+        TestBundles.addCustom(db, "U1", "species", "Papilio agenor", "A11", "A9");
+        TestBundles.addImage(db, "U1");
+
+        assertThat(taxa.children("A11")).extracting(TaxonCard::name).containsExactly("Papilio agenor", "Papilio clytia",
+                "Papilio demoleus", "Papilio polytes");
+        assertThat(taxa.taxon("A11").species()).isEqualTo(new Count(1, 4));
+        assertThat(taxa.taxon("A10").species()).isEqualTo(new Count(1, 4));
+        assertThat(taxa.taxon("A9").species()).isEqualTo(new Count(1, 4));
+        assertThat(taxa.summary().group().species()).isEqualTo(new Count(1, 7));
+        assertThat(taxa.summary().families()).extracting(TaxonCard::id).as("nothing under Custom additions")
+                .containsExactly("A1", "A9");
+        TaxonDetail agenor = taxa.taxon("U1");
+        assertThat(agenor.path()).extracting(TaxonViews.Crumb::id).containsExactly("G:butterflies", "A9", "A10", "A11");
+        assertThat(agenor.folder()).isEqualTo("images/Papilionidae/Papilioninae/Papilio/Papilio_agenor_[U1]/");
+        assertThat(agenor.family()).isEqualTo("Papilionidae");
+        assertThat(agenor.source()).isEqualTo("manual");
+    }
+
+    @Test
+    void aCustomGenusIsShownWhileItHoldsASpeciesWithItsFamilyAndSource() {
+        TestBundles.addCustom(db, "U2", "genus", "Athymodes", "A2", "A1");
+        assertThat(taxa.children("A2")).extracting(TaxonCard::id).as("empty: not shown").containsExactly("A3");
+
+        TestBundles.addCustom(db, "U1", "species", "Athymodes nana", "U2", "A1");
+
+        assertThat(taxa.children("A2")).extracting(TaxonCard::id).containsExactly("U2", "A3");
+        TaxonDetail genus = taxa.taxon("U2");
+        assertThat(genus.rank()).isEqualTo("genus");
+        assertThat(genus.source()).isEqualTo("manual");
+        assertThat(genus.family()).isEqualTo("Nymphalidae");
+        assertThat(genus.species()).isEqualTo(new Count(0, 1));
+        assertThat(genus.folder()).isNull();
+        assertThat(taxa.taxon("U1").folder()).isEqualTo("images/Nymphalidae/Danainae/Athymodes/Athymodes_nana_[U1]/");
+        assertThat(taxa.taxon("A1").species()).isEqualTo(new Count(0, 4));
+        assertThat(taxa.tree().children().getFirst().children().getFirst().children()).extracting(TreeNode::id)
+                .containsExactly("U2", "A3");
+    }
+
+    @Test
+    void anInactiveGenusHoldingACustomSpeciesIsShownAsNoLongerInTheList() {
+        TestBundles.retire(db, "A7");
+        TestBundles.retire(db, "A8");
+        assertThat(taxa.children("A3")).extracting(TaxonCard::id).containsExactly("A4");
+
+        TestBundles.addCustom(db, "U1", "species", "Tirumala septentrionis", "A7", "A1");
+
+        assertThat(taxa.children("A3")).extracting(TaxonCard::id).containsExactly("A4", "A7");
+        TaxonDetail tirumala = taxa.taxon("A7");
+        assertThat(tirumala.active()).isFalse();
+        assertThat(tirumala.species()).isEqualTo(new Count(0, 1));
+    }
+
+    @Test
+    void aThreeWordCustomSpeciesIsASubspeciesOfTheSpeciesOfItsGenusNamedByItsFirstTwoWords() {
+        TestBundles.addCustom(db, "U1", "species", "Papilio polytes romulus", "A11", "A9");
+        TestBundles.addCustom(db, "U2", "species", "Papilio polytes stichius", "A11", "A9");
+        TestBundles.addCustom(db, "U3", "species", "Papilio agenor", "A11", "A9");
+        TestBundles.addCustom(db, "U4", "species", "Papilio agenor polymnestor", "A11", "A9");
+        TestBundles.addCustom(db, "U5", "species", "Papilio chrysippus major", "A11", "A9"); // Danaus chrysippus: another genus
+        TestBundles.addImage(db, "U2");
+
+        assertThat(taxa.children("A11")).extracting(TaxonCard::name, TaxonCard::subspeciesOf).containsExactly(
+                org.assertj.core.groups.Tuple.tuple("Papilio agenor", null),
+                org.assertj.core.groups.Tuple.tuple("Papilio agenor polymnestor", "U3"),
+                org.assertj.core.groups.Tuple.tuple("Papilio chrysippus major", null),
+                org.assertj.core.groups.Tuple.tuple("Papilio clytia", null),
+                org.assertj.core.groups.Tuple.tuple("Papilio demoleus", null),
+                org.assertj.core.groups.Tuple.tuple("Papilio polytes", null),
+                org.assertj.core.groups.Tuple.tuple("Papilio polytes romulus", "A12"),
+                org.assertj.core.groups.Tuple.tuple("Papilio polytes stichius", "A12"));
+        TaxonDetail polytes = taxa.taxon("A12");
+        assertThat(polytes.subspecies()).extracting(TaxonCard::id).containsExactly("U1", "U2");
+        assertThat(polytes.subspeciesCount()).isEqualTo(new Count(1, 2));
+        assertThat(polytes.parentSpecies()).isNull();
+        TaxonDetail romulus = taxa.taxon("U1");
+        assertThat(romulus.parentSpecies()).isEqualTo(new TaxonViews.Crumb("A12", "species", "Papilio polytes", "Common Mormon"));
+        assertThat(romulus.path()).extracting(TaxonViews.Crumb::id).as("the real chain; the UI adds the species")
+                .containsExactly("G:butterflies", "A9", "A10", "A11");
+        assertThat(romulus.subspecies()).isEmpty();
+        assertThat(romulus.subspeciesCount()).isEqualTo(new Count(0, 0));
+        assertThat(taxa.taxon("U4").parentSpecies().id()).isEqualTo("U3");
+        assertThat(taxa.taxon("U5").parentSpecies()).isNull();
+        assertThat(taxa.taxon("A11").subspecies()).isEmpty();
+        assertThat(taxa.taxon("A11").subspeciesCount()).as("not a species").isNull();
+        assertThat(taxa.tree().children().get(1).children().getFirst().children().getFirst().children())
+                .extracting(TreeNode::subspeciesOf).containsExactly(null, "U3", null, null, null, null, "A12", "A12");
+        assertThat(taxa.taxon("A9").species()).as("each counts as a species of its own").isEqualTo(new Count(1, 8));
+    }
+
+    @Test
+    void aSpeciesNoLongerShownHasNoSubspecies() {
+        TestBundles.addCustom(db, "U1", "species", "Papilio demoleus minor", "A11", "A9");
+        assertThat(taxa.taxon("U1").parentSpecies().id()).isEqualTo("A13");
+
+        TestBundles.retire(db, "A13");
+
+        assertThat(taxa.taxon("U1").parentSpecies()).isNull();
+        assertThat(taxa.children("A11")).extracting(TaxonCard::subspeciesOf).containsOnlyNulls();
+    }
+
+    @Test
+    void aSubspeciesUnderCustomAdditionsIsNotInAGenusSoNotLinked() {
+        TestBundles.addManualSpecies(db, "U1", "Papilio polytes romulus", "A9");
+
+        assertThat(taxa.taxon("U1").parentSpecies()).isNull();
+        assertThat(taxa.taxon("A12").subspecies()).isEmpty();
     }
 
     @Test

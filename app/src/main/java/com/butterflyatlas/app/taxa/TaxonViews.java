@@ -28,21 +28,26 @@ public final class TaxonViews {
 
     /**
      * {@code cover} is set for species with photos, null otherwise; {@code toSort}: a split species' live photos still to
-     * sort, else 0.
+     * sort, else 0; {@code subspeciesOf}: the species' id when this is a subspecies of it (worked out from the names,
+     * never stored), else null.
      */
     public record TaxonCard(String id, String rank, String name, String common, String family, boolean active,
-                            String source, Count species, Cover cover, int toSort) {
+                            String source, Count species, Cover cover, int toSort, String subspeciesOf) {
     }
 
     /**
      * One taxon in full. {@code folder}, {@code stages} and {@code cover} are for species
      * ({@code folder} and {@code cover} null otherwise); {@code photoCount} counts live photos
-     * of the taxon and everything below it; {@code familyId} is the family of a custom species (null otherwise);
-     * {@code toSort}: a split species' live photos still to sort, else 0.
+     * of the taxon and everything below it; {@code familyId} is the family of a custom species or custom genus (null
+     * otherwise); {@code toSort}: a split species' live photos still to sort, else 0; {@code parentSpecies}: the species
+     * a subspecies belongs to (null otherwise; the UI ends the link chain with it); {@code subspecies}: a species' shown
+     * subspecies in their genus' order ([] otherwise), {@code subspeciesCount} how many of them are photographed (null
+     * unless a species).
      */
     public record TaxonDetail(String id, String rank, String name, String common, String family, String familyId,
                               boolean active, String source, List<Crumb> path, Count species, List<RankCount> ranks, List<String> synonyms,
-                              List<String> searchWords, String folder, int photoCount, Stages stages, Photo cover, int toSort) {
+                              List<String> searchWords, String folder, int photoCount, Stages stages, Photo cover, int toSort,
+                              Crumb parentSpecies, List<TaxonCard> subspecies, Count subspeciesCount) {
     }
 
     /** A photo with its species, for Home's "Latest addition" and "Recently added". */
@@ -59,8 +64,10 @@ public final class TaxonViews {
                           List<RecentPhoto> recent, List<TaxonCard> nextOnList, List<TaxonCard> fullLifeCycles) {
     }
 
-    /** The tree has Custom additions only while it has a species shown. */
+    /**
+     * The tree has Custom additions only while it has a species shown; {@code subspeciesOf} as on {@link TaxonCard}.
+     */
     public record TreeNode(String id, String rank, String name, String common, String family, String source,
-                           Count species, List<TreeNode> children) {
+                           Count species, List<TreeNode> children, String subspeciesOf) {
     }
 }

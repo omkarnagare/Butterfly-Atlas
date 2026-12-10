@@ -115,11 +115,12 @@ public final class TaxonSnapshot {
     }
 
     /**
-     * The group root and Custom additions are always shown (5a contract §2: the Custom additions card is there even
-     * with no species); a species while active or photographed; any other taxon while a species below it is shown.
+     * The group root is always shown; a species while active or photographed; any other taxon (Custom additions, a
+     * genus no longer in the list or a custom genus among them) while a species below it is shown (custom species in
+     * their families, contract §3).
      */
     public boolean visible(Row row) {
-        if (row.parentId() == null || ADDITIONS.equals(row.rank())) {
+        if (row.parentId() == null) {
             return true;
         }
         if (row.isSpecies()) {
@@ -146,6 +147,34 @@ public final class TaxonSnapshot {
 
     public List<Row> visibleChildren(String id) {
         return children.getOrDefault(id, List.of()).stream().filter(this::visible).toList();
+    }
+
+    /**
+     * The species a custom species is a subspecies of (custom species in their families, contract §1): a shown species
+     * of the same genus named, case-sensitively, by its first two words when it has three; empty otherwise (one under
+     * Custom additions is in no genus).
+     */
+    public Optional<Row> parentSpecies(Row row) {
+        if (!row.isSpecies() || !"manual".equals(row.source()) || row.parentId() == null) {
+            return Optional.empty();
+        }
+        String[] words = row.name().split(" ");
+        Row parent = rows.get(row.parentId());
+        if (words.length != 3 || parent == null || !"genus".equals(parent.rank())) {
+            return Optional.empty();
+        }
+        String binomial = words[0] + " " + words[1];
+        return children.getOrDefault(parent.id(), List.of()).stream()
+                .filter(s -> s.isSpecies() && s.name().equals(binomial) && visible(s)).findFirst();
+    }
+
+    /** The shown subspecies of a species, in the order of its genus ({@code sort_key}, then id). */
+    public List<Row> subspecies(Row species) {
+        if (!species.isSpecies() || species.parentId() == null) {
+            return List.of();
+        }
+        return visibleChildren(species.parentId()).stream()
+                .filter(s -> parentSpecies(s).map(p -> p.id().equals(species.id())).orElse(false)).toList();
     }
 
     /** Ancestors from the group root down to the parent. */

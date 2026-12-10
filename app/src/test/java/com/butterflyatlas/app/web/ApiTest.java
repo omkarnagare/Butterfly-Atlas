@@ -146,11 +146,13 @@ class ApiTest {
         assertThat(plainTiger.get("source").asText()).isEqualTo("official");
         assertThat(plainTiger.get("familyId").isNull()).isTrue();
 
+        assertThat(plainTiger.get("parentSpecies").isNull()).isTrue();
+        assertThat(plainTiger.get("subspecies").isArray()).isTrue();
+        assertThat(plainTiger.at("/subspeciesCount/total").asInt()).isZero();
+
         assertThat(get("api/taxa/G%3Abutterflies").get("rank").asText()).isEqualTo("group");
-        JsonNode additions = get("api/taxa/U%3Abutterflies");
-        assertThat(additions.get("name").asText()).isEqualTo("Custom additions");
-        assertThat(additions.get("source").asText()).isEqualTo("system");
-        assertThat(additions.at("/species/total").asInt()).isZero();
+        assertThat(send("GET", "api/taxa/U%3Abutterflies", null).statusCode()).as("Custom additions only while it holds a species")
+                .isEqualTo(404);
     }
 
     @Test
@@ -159,9 +161,9 @@ class ApiTest {
 
         assertThat(ids(get("api/taxa/A3/children").get("children"))).containsExactly("A4", "A7");
         JsonNode group = get("api/taxa/G%3Abutterflies/children").get("children");
-        assertThat(ids(group)).containsExactly("A1", "A9", "U:butterflies");
-        assertThat(group.get(2).get("source").asText()).isEqualTo("system");
+        assertThat(ids(group)).containsExactly("A1", "A9");
         assertThat(group.get(0).get("source").asText()).isEqualTo("official");
+        assertThat(group.get(0).has("subspeciesOf")).isTrue();
     }
 
     @Test
