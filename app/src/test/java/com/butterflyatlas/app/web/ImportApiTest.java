@@ -456,7 +456,7 @@ class ImportApiTest {
         assertThat(summary.get("counts").toString()).isEqualTo("{\"total\":3,\"photos\":2,\"reading\":0,\"unassigned\":1,"
                 + "\"suggested\":1,\"assigned\":0,\"skipped\":0,\"problems\":1,\"filed\":0,\"missing\":0}");
         assertThat(fields(get("api/status"))).containsExactly("rescanning", "rescan", "previews", "deletedCount",
-                "processing", "import", "stoppedImports", "export", "taxonomyUpdate", "splitsToSort", "customMatches",
+                "processing", "import", "stoppedImports", "export", "taxonomyUpdate", "splitsToSort", "customMatches", "placement",
                 "library", "placeUpdate", "backup", "heic", "rescanLeft", "libraryVersion", "theme", "changing",
                 "libraryMoved", "publish", "openedElsewhere", "syncNote");
     }
