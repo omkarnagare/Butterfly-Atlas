@@ -93,9 +93,11 @@
     }
   }
 
-  // A taxonomy update that is ready, running, waiting or paused has its own card or screen first.
+  // A taxonomy update that is ready, running, waiting or paused has its own card or screen first; so has placing the
+  // custom species while it is offered (not put off with Later).
   let updateNeedsYou = $derived([RUNNING, WAITING, PAUSED].includes(status.taxonomyUpdate?.state)
-    || (status.taxonomyUpdate?.state === PENDING && !status.taxonomyUpdate.later));
+    || (status.taxonomyUpdate?.state === PENDING && !status.taxonomyUpdate.later)
+    || (status.placement?.pending === true && !status.placement.later));
   let showLine = $derived(backups?.due === true && !status.backup && backups.asked !== false);
 
   $effect(() => {

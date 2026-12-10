@@ -15,6 +15,7 @@
   import PlacesSheet from '../lib/PlacesSheet.svelte';
   import PlacePicker from '../lib/PlacePicker.svelte';
   import CustomSpeciesEdit from '../lib/CustomSpeciesEdit.svelte';
+  import SpeciesCard from '../lib/SpeciesCard.svelte';
   import { atPlace } from '../lib/places.js';
   import { closeViewer } from '../lib/viewer.js';
   import { acceptedBy, allAdded, unknownPlaceLine } from '../lib/upload.js';
@@ -38,6 +39,8 @@
    * Selecting photos and the bulk actions on them are in lib/speciesSelection.svelte.js.
    * Meadow (design §4): the gallery takes the family colour for its selected tag chip, and a species not photographed
    * yet shows its outline over a small meadow.
+   * A subspecies' link chain ends with its species (`parentSpecies`); a species with subspecies lists them in a
+   * Subspecies row with how many are photographed (custom species in their families, design E11).
    */
   const EMPTY_MEADOW = meadow(640, 56, { seed: 11, density: 0.9 });
   let { id, photoId = null, tag = null, place = null, type = null } = $props();
@@ -166,11 +169,32 @@
     showToast(detail.name === before ? 'Changes saved.' : `Renamed to ${detail.name}.`);
   }
 
-  // A custom species deleted: on to its own Custom additions.
-  function deleted() {
+  /**
+   * A custom species deleted: on to the nearest link of its chain that is still there, read again from the last one up.
+   * The delete can take its genus with it (a custom genus left empty), leave it empty and hidden (a genus no longer in
+   * the list), or hide an emptied Custom additions; a link that can't be read, or holds no species now, is passed over
+   * (the group always counts). None left: the top of Explore.
+   */
+  async function deleted() {
     showToast(`${title} deleted.`);
-    window.location.hash = hrefFor(taxon.path.find((crumb) => crumb.rank === 'additions') ?? { id: 'U:butterflies', rank: 'additions' });
+    const from = taxon.path;
+    for (const crumb of [...from].reverse()) {
+      try {
+        const now = await getTaxon(crumb.id);
+        if (now.rank === 'group' || crumb.rank === 'group' || now.species?.total > 0) {
+          window.location.hash = hrefFor(crumb);
+          return;
+        }
+      } catch {
+        // gone or hidden: try the link above
+      }
+    }
+    window.location.hash = '#/explore';
   }
+
+  // A subspecies' link chain ends with its species (worked out by the server, contract §5).
+  let chain = $derived(taxon?.parentSpecies ? [...taxon.path, taxon.parentSpecies] : taxon?.path ?? []);
+  let subspecies = $derived(taxon?.subspecies ?? []);
 
   function openSheet(files = []) {
     dropped = files;
@@ -260,9 +284,18 @@
   <LoadError message={error} onRetry={refresh} />
 {:else if taxon}
   {#key taxon.id}
-    <Breadcrumbs path={taxon.path} current={taxon} />
+    <Breadcrumbs path={chain} current={taxon} />
     {#snippet edit()}<CustomSpeciesEdit {taxon} photoCount={photos.length} onRenamed={renamed} onDeleted={deleted} />{/snippet}
     <SpeciesHeader {taxon} photoCount={photos.length} extra={taxon.source === 'manual' ? edit : undefined} />
+    {#if subspecies.length}
+      <section class="sec sp-subs" aria-labelledby="sp-subs-h">
+        <div class="sec-h"><h2 id="sp-subs-h">Subspecies</h2>
+          {#if taxon.subspeciesCount}<span class="muted">{taxon.subspeciesCount.got} of {taxon.subspeciesCount.total} subspecies photographed</span>{/if}</div>
+        <div class="strip">
+          {#each subspecies as sub, i (sub.id)}<SpeciesCard taxon={sub} {i} strip />{/each}
+        </div>
+      </section>
+    {/if}
     {#if photos.length}
       <Gallery {photos} {tags} family={taxon.family} {fresh} {selecting} {selected} onToggle={toggle} bind:filter bind:place={placeFilter} bind:type={typeFilter}>
         {#snippet actions()}

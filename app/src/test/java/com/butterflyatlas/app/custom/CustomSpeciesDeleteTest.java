@@ -45,7 +45,8 @@ class CustomSpeciesDeleteTest {
         library = TestBundles.fixtureLibrary(dir);
         photos = new PhotoStore(() -> library, new ImageIoPhotoProcessor(), clock, id -> { });
         custom = new CustomSpecies(() -> library, new TaxonService(() -> library.database()), clock);
-        custom.add("A1", "Neptis sankara", "Broad-banded Sailer");
+        // made before custom species went into their genera: renamed and deleted the old way
+        TestBundles.addLegacyCustom(library.database(), "U1", "Neptis sankara", "Broad-banded Sailer", "A1");
     }
 
     private Photo add(String taxonId) {
@@ -101,7 +102,7 @@ class CustomSpeciesDeleteTest {
         assertThat(rows(library.database(), "SELECT payload_json FROM change_log WHERE kind = 'taxon.delete'")).containsExactly(
                 "{\"id\":\"U1\",\"name\":\"Neptis sankara\",\"common\":\"Broad-banded Sailer\",\"familyId\":\"A1\","
                         + "\"words\":[\"sailer of Tamhini\"]}");
-        assertThat(custom.add("A1", "Neptis sankara", null).id()).as("its id is never given again").isEqualTo("U2");
+        assertThat(custom.add("A1", "Danaus sankara", null).id()).as("its id is never given again").isEqualTo("U2");
     }
 
     @Test

@@ -23,7 +23,7 @@ final class Taxa {
 
     /**
      * A taxon row; {@code livePhotos} counts its own live photos (only species have any); {@code familyId} is set on
-     * custom (manual) species only.
+     * custom (manual) taxa only.
      */
     record Taxon(String id, String parentId, String rank, String name, String common, String source, boolean active,
                  String path, String sortKey, int livePhotos, String familyId) {
@@ -94,15 +94,16 @@ final class Taxa {
 
     /**
      * A species' family, subfamily, tribe and genus names as the species list and exports show them (null where there is
-     * none): an official species' ancestors; for a custom species (5a contract "Changed shapes") the family it was given,
-     * the binomial's first word as the genus, and the subfamily and tribe of the active official genus of that name in
-     * that family, when there is one.
+     * none): its ancestors, a custom species placed in its genus as any other (custom species in their families, contract
+     * §8); for a custom species still under Custom additions (5a contract "Changed shapes") the family it was given, the
+     * binomial's first word as the genus, and the subfamily and tribe of the active official genus of that name in that
+     * family, when there is one.
      */
     record Names(String family, String subfamily, String tribe, String genus) {
     }
 
     Names names(Taxon species) {
-        if (species.familyId() == null) {
+        if (!unplaced(species)) {
             return new Names(FilterQuery.name(ancestor(species, "family")), FilterQuery.name(ancestor(species, "subfamily")),
                     FilterQuery.name(ancestor(species, "tribe")), FilterQuery.name(ancestor(species, "genus")));
         }
@@ -114,6 +115,11 @@ final class Taxa {
                 .findFirst().orElse(null);
         return new Names(FilterQuery.name(family), genus == null ? null : FilterQuery.name(ancestor(genus, "subfamily")),
                 genus == null ? null : FilterQuery.name(ancestor(genus, "tribe")), genusName);
+    }
+
+    /** A custom species still under Custom additions (its path goes through no family). */
+    boolean unplaced(Taxon species) {
+        return species.familyId() != null && ancestor(species, "family") == null;
     }
 
     /** The ancestor of {@code taxon} at {@code rank}, or null when its line has none. */
@@ -129,9 +135,9 @@ final class Taxa {
 
     /**
      * Taxonomic order: by family, subfamily, tribe, genus and species, each by sort key then id, as Explore lists
-     * children. A missing subfamily, tribe or genus sorts as if it were empty (first); species with no family in their
-     * line (custom species, under "Custom additions", whatever family they were given) come after every official
-     * species, by sort key then id, as "Custom additions" does in Explore.
+     * children, a custom species placed in its genus among them. A missing subfamily, tribe or genus sorts as if it were
+     * empty (first); species with no family in their line (custom species still under "Custom additions", whatever family
+     * they were given) come after every other species, by sort key then id, as "Custom additions" does in Explore.
      */
     Comparator<Taxon> order() {
         Map<String, Taxon[]> lines = new HashMap<>();

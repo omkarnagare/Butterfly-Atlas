@@ -11,7 +11,8 @@
   /**
    * A group card: rank, name, progress (prototype nodeCard), on Home and in Explore. Its band (Meadow design §4), a tint
    * of the family colour, carries a flock for photographed species, or the outline butterfly before any; drawn first,
-   * it comes last in the markup so the card is read as rank, name and count.
+   * it comes last in the markup so the card is read as rank, name and count. A custom genus (`source` manual) carries the
+   * Custom badge; a genus shown only because it holds custom species (`active` false) is "No longer in the list".
    */
   let { taxon, i = 0 } = $props();
   let n = $derived(names(taxon));
@@ -23,6 +24,12 @@
   <span class="eyebrow">{RANK_LABELS[taxon.rank] ?? taxon.rank}</span>
   <span class="nm" class:bn={n.titleLatin} data-morph>{n.title}</span>
   <span class="cn">{n.sub ?? ''}</span>
+  {#if taxon.source === 'manual' || taxon.active === false}
+    <span class="tc-badges">
+      {#if taxon.source === 'manual'}<span class="badge custom">Custom</span>{/if}
+      {#if taxon.active === false}<span class="badge">No longer in the list</span>{/if}
+    </span>
+  {/if}
   <Meter got={taxon.species.got} total={taxon.species.total} {i} />
   <span class="ct"><b>{taxon.species.got}</b> of {taxon.species.total} species</span>
   <span class="band">
@@ -35,3 +42,7 @@
     {/if}
   </span>
 </a>
+
+<style>
+  .tc-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+</style>

@@ -3,6 +3,7 @@ package com.butterflyatlas.app.updates;
 import com.butterflyatlas.app.db.ChangeLog;
 import com.butterflyatlas.app.imports.ImportSpeciesChoices;
 import com.butterflyatlas.app.photos.FileNames;
+import com.butterflyatlas.app.taxa.Placement;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,8 +26,8 @@ import java.util.Set;
  * (no file touched); after the moves the switch-over puts its photos (live and in Recently deleted) on the official
  * species with their tags and places, moves its search words (its own name and common name become search words of the
  * official species when they differ from its names), keeps its cover if the official species has none, re-points import
- * items, deletes the custom species (its U id is never given again), logs {@code custom.merge} and marks the match
- * merged.
+ * items, deletes the custom species (its U id is never given again) and its custom genus when that leaves it empty,
+ * logs {@code custom.merge} and marks the match merged.
  */
 final class MatchMerge {
 
@@ -145,7 +146,20 @@ final class MatchMerge {
             }
         }
         CustomMatches.decide(c, customId, officialId, CustomMatches.MERGED, now);
-        return new Merged(custom.name, moved.size(), SwitchOver.oldFolders(c, update.id(), update.step()));
+        List<String> oldFolders = new ArrayList<>(SwitchOver.oldFolders(c, update.id(), update.step()));
+        // its custom genus goes with its last species (custom species in their families, contract §3), and so do the
+        // folders it leaves empty (removed by the caller once they are)
+        String genusFolder = Placement.removeGenusIfEmpty(c, custom.parentId, now);
+        for (String folder : new String[] {tree.folder(customId), genusFolder}) {
+            if (folder != null) {
+                for (String f : Folders.parents(folder + "x")) {
+                    if (!oldFolders.contains(f)) {
+                        oldFolders.add(f);
+                    }
+                }
+            }
+        }
+        return new Merged(custom.name, moved.size(), oldFolders);
     }
 
     /**

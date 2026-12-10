@@ -2,6 +2,7 @@ package com.butterflyatlas.app.updates;
 
 import com.butterflyatlas.app.photos.Photo;
 import com.butterflyatlas.app.taxonomy.bundle.Bundle;
+import com.butterflyatlas.app.testing.TestBundles;
 import com.butterflyatlas.app.testing.UpdateBundles;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,7 +93,7 @@ class StepTest {
         f.sql("INSERT INTO taxon (id, parent_id, rank, name, group_key, source, ancestor_path, folder_name, active, sort_key)"
                 + " VALUES ('A99', 'A7', 'species', 'Tirumala gautama', 'butterflies', 'official', '/G:butterflies/A1/A2/A3/A7/A99/',"
                 + " 'Tirumala_gautama_[A99]', 0, 'tirumala gautama')");
-        f.custom.add("A9", "Papilio sankara", null);
+        TestBundles.addLegacyCustom(f.db, "U1", "Papilio sankara", null, "A9"); // under Custom additions
 
         Step step = step(v2().merge("A4", "A7").merge("A1", "A9").build());
 
@@ -162,7 +163,7 @@ class StepTest {
 
     @Test
     void customSpeciesAndTheGroupAreLeftAsTheyAre() {
-        f.custom.add("A1", "Neptis sankara", "Broad-banded Sailer");
+        TestBundles.addLegacyCustom(f.db, "U1", "Neptis sankara", "Broad-banded Sailer", "A1"); // under Custom additions
 
         Step step = step(v2().rename("A1", "Nymphalidae2").build());
 
@@ -170,5 +171,58 @@ class StepTest {
                 + "Neptis_sankara_[U1]/ /G:butterflies/U:butterflies/U1/");
         assertThat(step.after.family("U1")).isEqualTo("Nymphalidae2");
         assertThat(step.after.get("G:butterflies").name).isEqualTo("Butterflies");
+    }
+
+    @Test
+    void aPlacedCustomSpeciesFollowsItsGenusAndTakesItsFamily() {
+        TestBundles.addCustom(f.db, "U1", "species", "Danaus sankara", "A4", "A1");
+
+        Step step = step(v2().move("A4", "A10").build());
+
+        assertThat(node(step, "U1")).isEqualTo("U1 A4 active Danaus sankara images/Papilionidae/Papilioninae/Danaus/"
+                + "Danaus_sankara_[U1]/ /G:butterflies/A9/A10/A4/U1/");
+        assertThat(step.after.get("U1").familyId).as("its genus' family now").isEqualTo("A9");
+    }
+
+    @Test
+    void aCustomGenusIsFoldedIntoTheOfficialGenusOfItsNameAddedInTheSameFamily() {
+        TestBundles.addCustom(f.db, "U2", "genus", "Neptis", "A2", "A1");
+        TestBundles.addCustom(f.db, "U1", "species", "Neptis sankara", "U2", "A1");
+
+        Step step = step(v2().add("A20", "A3", "genus", "Neptis", "Sailers").build());
+
+        assertThat(step.folded).containsExactly(java.util.Map.entry("U2", "A20"));
+        assertThat(step.clashes).isEmpty();
+        assertThat(step.after.has("U2")).as("gone from the new tree").isFalse();
+        assertThat(node(step, "U1")).isEqualTo("U1 A20 active Neptis sankara images/Nymphalidae/Danainae/Danaini/Neptis/"
+                + "Neptis_sankara_[U1]/ /G:butterflies/A1/A2/A3/A20/U1/");
+    }
+
+    @Test
+    void aCustomGenusIsKeptApartFromTheOfficialGenusOfItsNameAddedInAnotherFamily() {
+        TestBundles.addCustom(f.db, "U2", "genus", "Neptis", "A2", "A1");
+        TestBundles.addCustom(f.db, "U1", "species", "Neptis sankara", "U2", "A1");
+
+        Step step = step(v2().add("A20", "A10", "genus", "Neptis", null).build());
+
+        assertThat(step.folded).isEmpty();
+        assertThat(step.clashes).containsExactly(new Step.Clash("U2", "A20"));
+        assertThat(node(step, "U1")).startsWith("U1 U2 active Neptis sankara images/Nymphalidae/Danainae/Neptis/");
+
+        Step again = Step.of(step.after, UpdateBundles.derive(v2().add("A20", "A10", "genus", "Neptis", null).build(),
+                "2026-03-01").rename("A5", "Danaus chrysippa").build());
+        assertThat(again.clashes).as("said once, when the official genus comes").isEmpty();
+    }
+
+    @Test
+    void aCustomSubspeciesWhoseSpeciesIsRenamedOrMovedIsNoted() {
+        TestBundles.addCustom(f.db, "U1", "species", "Danaus chrysippus alcippus", "A4", "A1");
+        TestBundles.addCustom(f.db, "U2", "species", "Danaus genutia lesser", "A4", "A1");
+        TestBundles.addCustom(f.db, "U3", "species", "Tirumala limniace other", "A7", "A1");
+
+        Step step = step(v2().rename("A5", "Danaus bataviana").move("A6", "A7").rename("A6", "Tirumala genutia").build());
+
+        assertThat(step.subspecies).containsExactly(java.util.Map.entry("U1", "A5"), java.util.Map.entry("U2", "A6"));
+        assertThat(node(step, "U1")).as("stays in its genus").startsWith("U1 A4 active Danaus chrysippus alcippus");
     }
 }

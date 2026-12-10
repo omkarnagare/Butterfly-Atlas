@@ -6,8 +6,9 @@
   import { UPDATE_HREF, splitHref } from './route.js';
   import PausedUpdate from './PausedUpdate.svelte';
   import MatchPrompt from './MatchPrompt.svelte';
+  import PlacementCard from './PlacementCard.svelte';
   import { DONE, PAUSED, PENDING, UNAVAILABLE } from './states.js';
-  import { CUSTOM_SPECIES_MERGED, PAUSED_TAXONOMY_UPDATE, TAXONOMY_UPDATED } from './messages.js';
+  import { CUSTOM_SPECIES_MERGED, CUSTOM_SPECIES_PLACED, PAUSED_TAXONOMY_UPDATE, TAXONOMY_UPDATED } from './messages.js';
 
   /**
    * Home's taxonomy cards (Phase 5b contract §6), before the content as the paused export's: "A taxonomy update is
@@ -19,6 +20,9 @@
    * notice and Retry; "N split species have photos to sort" with a link to the split (one) or a list; and each open
    * custom-species match with Merge / Not now. The splits and matches are read when their counts in the status change
    * (a failure keeps the card, with the count, "the list couldn't be loaded." and Try again).
+   * First of all, while custom species wait under Custom additions, "Place your custom species" (lib/PlacementCard),
+   * which also says how far placing has got; once done, "Your custom species are placed in their families." with See
+   * what changed (kind `place`).
    */
   let splits = $state([]);
   let matches = $state([]);
@@ -108,12 +112,18 @@
   }
 
   const key = (m) => `${m.custom.id}|${m.official.id}`;
+  const FINISHED = {
+    match: { label: CUSTOM_SPECIES_MERGED, words: 'A custom species was merged.' },
+    place: { label: CUSTOM_SPECIES_PLACED, words: 'Your custom species are placed in their families.' },
+  };
+  let finished = $derived(FINISHED[finishedKind] ?? { label: TAXONOMY_UPDATED, words: 'The taxonomy was updated.' });
 </script>
 
+<PlacementCard />
 {#if finishedKind && !status.doneDismissed && !(update?.state === DONE && update.dismissed)}
-  <section class="stop-card" aria-label={finishedKind === 'match' ? CUSTOM_SPECIES_MERGED : TAXONOMY_UPDATED}>
+  <section class="stop-card" aria-label={finished.label}>
     <div class="stops">
-      <p><span><b>{finishedKind === 'match' ? 'A custom species was merged.' : 'The taxonomy was updated.'}</b></span>
+      <p><span><b>{finished.words}</b></span>
         <a class="btn" href={UPDATE_HREF}>See what changed</a>
         <button class="btn ghost" type="button" aria-disabled={dismissing} onclick={dismiss}>Dismiss</button></p>
       {#if dismissError}<p class="problem" role="alert">{dismissError}</p>{/if}

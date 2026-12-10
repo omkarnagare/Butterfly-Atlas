@@ -67,13 +67,12 @@ class StatusPollTest {
     void aPollRunsNoSqlAndFollowsTheTaxonomyUpdateItsSplitsAndMatches() throws Exception {
         Photo a = photo(1);
         photo(2);
-        services.custom().add("A1", "Neptis sankara", null);
+        services.custom().add("A1", "Danaus sankara", null);
         close();
         LibraryHolder reopened = new LibraryHolder();
         services = TestServices.configured(home, UpdateBundles.bundles(UpdateBundles.fixture(),
                 UpdateBundles.derive(UpdateBundles.fixture(), "2026-02-01").add("A16", "A4", "species", "Danaus petilia", null)
-                        .split("A5", "A5", "A16").add("A20", "A3", "genus", "Neptis", null)
-                        .add("A21", "A20", "species", "Neptis sankara", null).build()), reopened);
+                        .split("A5", "A5", "A16").add("A21", "A4", "species", "Danaus sankara", null).build()), reopened);
         status = new StatusRoutes(services.rescan(), services.thumbnails(), services.photos(), services.processing(),
                 services.imports(), services.exports(), services.updates(), services.drive(),
                 services.placeNotes());
@@ -127,10 +126,10 @@ class StatusPollTest {
         services.photos().purge(List.of());
         long emptied = status.status().libraryVersion();
         assertThat(emptied).as("Empty").isGreaterThan(again);
-        var custom = services.custom().add("A1", "Neptis sankara", null);
+        var custom = services.custom().add("A1", "Danaus sankara", null);
         photo(3);
         long before = status.status().libraryVersion();
-        services.custom().rename(custom.id(), "Neptis sankarae", null);
+        services.custom().rename(custom.id(), "Danaus sankarae", null);
         long renamed = status.status().libraryVersion();
         assertThat(renamed).as("a custom species renamed").isGreaterThan(before);
         services.custom().delete(custom.id());

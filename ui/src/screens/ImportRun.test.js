@@ -1217,7 +1217,6 @@ async function addFromPicker(dialog) {
   await fireEvent.input(within(dialog).getByRole('combobox'), { target: { value: 'Neptis sankara' } });
   await fireEvent.click(await within(dialog).findByRole('option', { name: 'Add “Neptis sankara” as a custom species' }));
   const add = await screen.findByRole('dialog', { name: 'Add a species' });
-  await fireEvent.click((await within(add).findAllByRole('radio'))[0]);
   await vi.waitFor(() => expect(within(add).getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(within(add).getByRole('button', { name: 'Add' }));
 }
@@ -1226,7 +1225,8 @@ const customSetup = () => {
   search.mockResolvedValue([]);
   getChildren.mockResolvedValue([{ id: 'A1', rank: 'family', name: 'Nymphalidae', common: null, family: 'Nymphalidae', species: { got: 0, total: 1 } }]);
   checkCustomName.mockResolvedValue({ ok: true, name: 'Neptis sankara' });
-  addCustomSpecies.mockResolvedValue({ id: 'U3', rank: 'species', name: 'Neptis sankara', common: null, family: 'Nymphalidae', source: 'manual' });
+  addCustomSpecies.mockResolvedValue({ id: 'U3', rank: 'species', name: 'Neptis sankara', common: null, family: 'Nymphalidae', source: 'manual',
+    path: [{ id: 'G:butterflies', rank: 'group', name: 'Butterflies' }, { id: 'A44', rank: 'genus', name: 'Neptis' }] });
 };
 
 test('a species added from the Assign picker whose assignment then fails is named in the picker’s message', async () => {
@@ -1239,7 +1239,7 @@ test('a species added from the Assign picker whose assignment then fails is name
   await addFromPicker(dialog);
 
   await vi.waitFor(() => expect(assignItems).toHaveBeenCalledWith(3, [2], 'U3'));
-  expect((await within(dialog).findByRole('alert')).textContent).toBe('Neptis sankara was added to Custom additions. The import was changed elsewhere.');
+  expect((await within(dialog).findByRole('alert')).textContent).toBe('Neptis sankara was added to the genus Neptis. The import was changed elsewhere.');
   expect(dialog.isConnected).toBe(true);
 });
 

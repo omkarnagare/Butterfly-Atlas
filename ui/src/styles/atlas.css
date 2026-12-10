@@ -187,6 +187,9 @@ kbd { font: 500 11px/1 var(--mono); border: 1px solid var(--line); border-bottom
 .map .r-group { fill: var(--surface-2); stroke: none; }
 .map .r-species { fill: var(--surface); stroke-dasharray: 3 3; }
 .map .r-species.got { fill: var(--fam, var(--accent)); stroke: none; }
+/* a custom species or custom genus: a second, outer ring in the accent colour (unlike the dashed outline of a species
+   still to find), on filled circles too; it takes no clicks */
+.map .cmark { fill: none; stroke: var(--accent); stroke-width: 1.5; pointer-events: none; vector-effect: non-scaling-stroke; }
 .map text { font: 600 13px var(--body); fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px;
   stroke-linejoin: round; pointer-events: none; text-anchor: middle; dominant-baseline: middle; }
 

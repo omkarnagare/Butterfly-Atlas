@@ -106,9 +106,10 @@ public final class ExportNames {
     }
 
     /**
-     * The species-folders layout's folders: family, subfamily, tribe, genus and species, an absent rank left out; a
-     * custom species as {@code <Family>/Custom_additions/<Species>} (an official species with no family has the ranks it
-     * has, as any other). Names without the library's {@code [A1042]} ids.
+     * The species-folders layout's folders: family, subfamily, tribe, genus and species, an absent rank left out (a
+     * custom species placed in its genus as any other); a custom species still under Custom additions ({@code custom}) as
+     * {@code <Family>/Custom_additions/<Species>} (an official species with no family has the ranks it has, as any
+     * other). Names without the library's {@code [A1042]} ids.
      */
     public static List<String> speciesFolders(String family, String subfamily, String tribe, String genus, String species,
                                               boolean custom) {

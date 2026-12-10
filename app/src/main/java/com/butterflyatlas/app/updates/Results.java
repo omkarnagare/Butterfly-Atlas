@@ -1,9 +1,14 @@
 package com.butterflyatlas.app.updates;
 
+import com.butterflyatlas.app.updates.UpdateViews.FoldedIn;
+import com.butterflyatlas.app.updates.UpdateViews.GenusClash;
+import com.butterflyatlas.app.updates.UpdateViews.GenusGone;
 import com.butterflyatlas.app.updates.UpdateViews.LeftBehind;
 import com.butterflyatlas.app.updates.UpdateViews.Match;
+import com.butterflyatlas.app.updates.UpdateViews.Placed;
 import com.butterflyatlas.app.updates.UpdateViews.Result;
 import com.butterflyatlas.app.updates.UpdateViews.SplitBrief;
+import com.butterflyatlas.app.updates.UpdateViews.SubspeciesToRename;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -23,7 +28,8 @@ import java.util.Optional;
 /**
  * What a finished update or merge did (5b contract §7 "The result is kept"): written into its {@code taxonomy.done} (or
  * {@code custom.merge}) entry of {@code change_log} with the versions, photos, kept folders, folders not removed and
- * photos left behind (with its splits and matches), and read back from there: the result of this run, and {@code last}
+ * photos left behind (with its splits and matches; a placement's {@code custom.placed} entry likewise, with what it
+ * placed; the custom genera and subspecies an update touched), and read back from there: the result of this run, and {@code last}
  * after a restart.
  */
 final class Results {
@@ -125,6 +131,10 @@ final class Results {
         all.put("splitsMerged", splitsMerged);
         all.put("matches", matches);
         all.put("notes", notes(splitsMerged));
+        all.putIfAbsent("placed", null);
+        for (String field : new String[] {"genusGone", "foldedIn", "genusClash", "subspeciesToRename"}) {
+            all.putIfAbsent(field, List.of());
+        }
         return all;
     }
 
@@ -140,13 +150,13 @@ final class Results {
 
     /** The result of the update {@code updateId}, once it is done. */
     static Optional<Result> of(Connection c, long updateId) throws SQLException {
-        return read(c, "SELECT at, payload_json FROM change_log WHERE kind IN ('taxonomy.done', 'custom.merge')"
+        return read(c, "SELECT at, payload_json FROM change_log WHERE kind IN ('taxonomy.done', 'custom.merge', '" + Placing.LOGGED + "')"
                 + " AND json_extract(payload_json, '$.update') = " + updateId + " ORDER BY id DESC LIMIT 1");
     }
 
     /** The most recent finished update's or merge's result, if any. */
     static Optional<Result> last(Connection c) throws SQLException {
-        return read(c, "SELECT at, payload_json FROM change_log WHERE kind IN ('taxonomy.done', 'custom.merge')"
+        return read(c, "SELECT at, payload_json FROM change_log WHERE kind IN ('taxonomy.done', 'custom.merge', '" + Placing.LOGGED + "')"
                 + " AND json_extract(payload_json, '$.photos') IS NOT NULL ORDER BY id DESC LIMIT 1");
     }
 
@@ -164,10 +174,17 @@ final class Results {
                     new TypeReference<List<UpdateViews.SplitMerged>>() { });
             List<Match> matches = JSON.convertValue(p.path("matches"), new TypeReference<List<Match>>() { });
             List<String> notes = JSON.convertValue(p.path("notes"), new TypeReference<List<String>>() { });
+            Placed placed = p.path("placed").isObject() ? JSON.convertValue(p.path("placed"), Placed.class) : null;
+            List<GenusGone> genusGone = JSON.convertValue(p.path("genusGone"), new TypeReference<List<GenusGone>>() { });
+            List<FoldedIn> foldedIn = JSON.convertValue(p.path("foldedIn"), new TypeReference<List<FoldedIn>>() { });
+            List<GenusClash> genusClash = JSON.convertValue(p.path("genusClash"), new TypeReference<List<GenusClash>>() { });
+            List<SubspeciesToRename> subspecies = JSON.convertValue(p.path("subspeciesToRename"),
+                    new TypeReference<List<SubspeciesToRename>>() { });
             return Optional.of(new Result(p.path("from").asText(), p.path("to").asText(), p.path("photos").asInt(),
                     p.path("moved").asInt(),
                     orEmpty(kept), orEmpty(notRemoved), orEmpty(left), orEmpty(splits), orEmpty(splitsMerged), orEmpty(matches),
-                    orEmpty(notes), rs.getString(1)));
+                    orEmpty(notes), rs.getString(1), placed, orEmpty(genusGone), orEmpty(foldedIn), orEmpty(genusClash),
+                    orEmpty(subspecies)));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("A finished update's entry cannot be read", e);
         }

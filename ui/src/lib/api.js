@@ -115,20 +115,34 @@ export const removeSearchWord = (taxonId, word) =>
 
 /* ---------- custom species (Phase 5a) ---------- */
 
-/** Adds a species the list does not have, in the official family `familyId`; `common` may be null. The new TaxonDetail. */
-export const addCustomSpecies = (familyId, name, common) =>
-  request('custom-species', { method: 'POST', body: { familyId, name, common } });
-/** Renames a custom species (its photos move with a new scientific name). The TaxonDetail as it is now. */
-export const renameCustomSpecies = (taxonId, name, common) =>
-  request(`custom-species/${id(taxonId)}`, { method: 'PATCH', body: { name, common } });
+/**
+ * Adds a custom species: `{ name, common, familyId?, subfamilyId?, tribeId? }` (the ids only for a new genus: where it
+ * goes, contract §4; 400 `place_needed` or `bad_place` when they are missing or don't fit). The new TaxonDetail.
+ */
+export const addCustomSpecies = (fields) => request('custom-species', { method: 'POST', body: fields });
+/**
+ * Renames a custom species (its photos move with a new scientific name, and to its new genus when that changes), with
+ * the same fields as addCustomSpecies. The TaxonDetail as it is now.
+ */
+export const renameCustomSpecies = (taxonId, fields) => request(`custom-species/${id(taxonId)}`, { method: 'PATCH', body: fields });
 /** Deletes a custom species; refused (409 `has_photos`) while any photo, live or in Recently deleted, is on it. */
 export const deleteCustomSpecies = (taxonId) => request(`custom-species/${id(taxonId)}`, { method: 'DELETE' });
 /**
  * Whether `name` (as typed) could be a custom species: `{ ok: true, name }` with the name as it would be saved, or
- * `{ ok: false, code, message, taxon }`. `id` is the species being renamed (its own name never blocks).
+ * `{ ok: false, code, message, taxon }`. `id` is the species being renamed (its own name never blocks). An ok answer
+ * says where the species would go (`placement`: `{ genus, newGenus, path, unplaced? }`, contract §4).
  */
 export const checkCustomName = (name, { id: taxonId, signal } = {}) =>
   request(`custom-species/check?name=${q(name)}${taxonId ? `&id=${q(taxonId)}` : ''}`, { signal });
+
+/* ---------- placing the custom species in their families (one time, contract §6) ---------- */
+
+/** The placement: state, later, and while pending the species, photos and new genera to ask about. */
+export const getPlacement = () => request('placement');
+/** Apply: every new genus with where it goes (`[{ genus, familyId, subfamilyId, tribeId }]`); the Update as it starts. */
+export const applyPlacement = (genera) => request('placement/apply', { method: 'POST', body: { genera } });
+/** Later: the card goes until the app next opens. */
+export const placementLater = () => request('placement/later', { method: 'POST', body: {} });
 
 /* ---------- taxonomy updates, splits and custom-species matches (Phase 5b) ---------- */
 

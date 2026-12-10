@@ -121,7 +121,8 @@ class CustomMatchesTest {
                         + "\"to\":\"2026-02-01\",\"update\":2,\"photos\":2,\"moved\":2,\"keptFolders\":[],\"notRemoved\":[],"
                         + "\"leftBehind\":[],\"splits\":[],\"splitsMerged\":[],\"matches\":[{\"custom\":{\"id\":\"U2\",\"name\":\"Papilio clytius\","
                         + "\"common\":null,\"photos\":0},\"official\":{\"id\":\"A12\",\"name\":\"Papilio polytes\","
-                        + "\"common\":\"Common Mormon\",\"family\":\"Papilionidae\"},\"offeredVersion\":\"2026-02-01\"}],\"notes\":[]}");
+                        + "\"common\":\"Common Mormon\",\"family\":\"Papilionidae\"},\"offeredVersion\":\"2026-02-01\"}],\"notes\":[]"
+                        + ",\"placed\":null,\"genusGone\":[],\"foldedIn\":[],\"genusClash\":[],\"subspeciesToRename\":[]}");
         assertThat(f.rows("SELECT state FROM custom_match WHERE custom_id = 'U1'")).containsExactly("merged");
         assertThat(f.rows("PRAGMA foreign_key_check")).isEmpty();
         assertThat(f.custom.add("A1", "Neptis soma", null).id()).as("U1 is never given again").isEqualTo("U4");

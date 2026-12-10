@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 import UpdateCards from './UpdateCards.svelte';
-import { declineCustomMatch, dismissTaxonomyUpdate, getCustomMatches, getSplits, getStatus, mergeCustomMatch, retryUpdate } from './api.js';
+import { declineCustomMatch, dismissTaxonomyUpdate, getCustomMatches, getPlacement, getSplits, getStatus, mergeCustomMatch, retryUpdate } from './api.js';
 import { refreshStatus, resetStatus, status } from './status.svelte.js';
 
 vi.mock('./api.js', () => ({
   getSplits: vi.fn(), getCustomMatches: vi.fn(), getStatus: vi.fn(), retryUpdate: vi.fn(), mergeCustomMatch: vi.fn(), declineCustomMatch: vi.fn(),
-  dismissTaxonomyUpdate: vi.fn(),
+  dismissTaxonomyUpdate: vi.fn(), getPlacement: vi.fn(), applyPlacement: vi.fn(), placementLater: vi.fn(), getChildren: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -168,6 +168,23 @@ test('a merge done in this run reads as one', () => {
   status.taxonomyUpdate = brief({ state: 'done', kind: 'match', later: false });
   render(UpdateCards);
   expect(screen.getByRole('region', { name: 'Custom species merged' }).textContent).toContain('A custom species was merged.');
+});
+
+test('placing the custom species done in this run reads as one, with See what changed', () => {
+  status.taxonomyUpdate = brief({ state: 'done', kind: 'place', later: false });
+  render(UpdateCards);
+  const card = screen.getByRole('region', { name: 'Custom species placed' });
+  expect(card.textContent).toContain('Your custom species are placed in their families.');
+  expect(within(card).getByRole('link', { name: 'See what changed' }).getAttribute('href')).toBe('#/update');
+});
+
+test('custom species still under Custom additions: the "Place your custom species" card comes first', async () => {
+  status.placement = { pending: true, later: false, species: 5 };
+  getPlacement.mockResolvedValue({ state: 'pending', later: false, species: 5, photos: 40, newGenera: [] });
+  const { container } = render(UpdateCards);
+  const card = screen.getByRole('region', { name: 'Place your custom species' });
+  expect(container.querySelector('section')).toBe(card);
+  await vi.waitFor(() => expect(card.textContent).toContain('5 species, 40 photos.'));
 });
 
 test('Dismiss sends focus to the page; a later finish in the same run shows the card again', async () => {

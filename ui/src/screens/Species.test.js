@@ -613,6 +613,121 @@ test('deleting a custom moth goes to the moths’ Custom additions', async () =>
   await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/U%3Amoths'));
 });
 
+test('a placed custom species deleted goes to its genus, the last link of its chain', async () => {
+  getTaxon.mockResolvedValue(custom({
+    path: [
+      { id: 'G:butterflies', rank: 'group', name: 'Butterflies', common: null },
+      { id: 'A1', rank: 'family', name: 'Nymphalidae', common: null },
+      { id: 'A40', rank: 'subfamily', name: 'Limenitidinae', common: null },
+      { id: 'A44', rank: 'genus', name: 'Neptis', common: null },
+    ],
+  }));
+  getDeleted.mockResolvedValue([]);
+  deleteCustomSpecies.mockResolvedValue(null);
+  render(Species, { id: 'U3' });
+  await screen.findByRole('heading', { level: 1, name: 'Neptis sankara' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Edit…' }));
+  await fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+  await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete Neptis sankara?' })).getByRole('button', { name: 'Delete' }));
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/A44'));
+});
+
+/**
+ * Deletes the custom species U3 whose path is `path`; after the delete each crumb reads as `after[id]` (a TaxonDetail
+ * part), or is gone (404) when missing.
+ */
+async function deleteWith(path, after) {
+  getTaxon.mockImplementation(async (id) => {
+    if (id === 'U3') return custom({ path });
+    if (after[id]) return { id, rank: 'x', name: id, path: [], species: { got: 0, total: 0 }, active: true, ...after[id] };
+    throw Object.assign(new Error('No such taxon.'), { code: 'not_found', status: 404 });
+  });
+  getDeleted.mockResolvedValue([]);
+  deleteCustomSpecies.mockResolvedValue(null);
+  render(Species, { id: 'U3' });
+  await screen.findByRole('heading', { level: 1, name: 'Neptis sankara' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Edit…' }));
+  await fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+  await fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete Neptis sankara?' })).getByRole('button', { name: 'Delete' }));
+}
+const crumbOf = (id, rank, name) => ({ id, rank, name, common: null });
+
+test('the last species of a custom genus deleted (the genus goes with it): on to the nearest link still there', async () => {
+  window.location.hash = '#/species/U3';
+  await deleteWith(
+    [crumbOf('G:butterflies', 'group', 'Butterflies'), crumbOf('A1', 'family', 'Nymphalidae'), crumbOf('A40', 'subfamily', 'Limenitidinae'), crumbOf('U7', 'genus', 'Athymodes')],
+    { 'G:butterflies': { rank: 'group', species: { got: 0, total: 9 } }, A1: { rank: 'family', species: { got: 0, total: 9 } }, A40: { rank: 'subfamily', species: { got: 0, total: 3 } } },
+  );
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/A40'));
+  expect(getTaxon).toHaveBeenCalledWith('U7');
+});
+
+test('the last species under Custom additions deleted (now hidden): on to the group', async () => {
+  window.location.hash = '#/species/U3';
+  await deleteWith(
+    [crumbOf('G:butterflies', 'group', 'Butterflies'), crumbOf('U:butterflies', 'additions', 'Custom additions')],
+    { 'G:butterflies': { rank: 'group', species: { got: 0, total: 9 } } },
+  );
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore'));
+});
+
+test('the last custom species in a genus no longer in the list deleted: that genus (empty now) is passed over', async () => {
+  window.location.hash = '#/species/U3';
+  await deleteWith(
+    [crumbOf('G:butterflies', 'group', 'Butterflies'), crumbOf('A1', 'family', 'Nymphalidae'), crumbOf('A60', 'genus', 'Athyma')],
+    { 'G:butterflies': { rank: 'group', species: { got: 0, total: 9 } }, A1: { rank: 'family', species: { got: 0, total: 9 } },
+      A60: { rank: 'genus', active: false, species: { got: 0, total: 0 } } },
+  );
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore/A1'));
+});
+
+test('when no link can be read after a delete, it goes to the top of Explore', async () => {
+  window.location.hash = '#/species/U3';
+  await deleteWith([crumbOf('G:butterflies', 'group', 'Butterflies'), crumbOf('A44', 'genus', 'Neptis')], {});
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/explore'));
+});
+
+const agenor = [
+  { id: 'G:butterflies', rank: 'group', name: 'Butterflies', common: null },
+  { id: 'A2', rank: 'family', name: 'Papilionidae', common: null },
+  { id: 'A90', rank: 'genus', name: 'Papilio', common: null },
+];
+
+test('a subspecies\' link chain ends with its species', async () => {
+  getTaxon.mockResolvedValue(custom({
+    id: 'U9', name: 'Papilio agenor polymnestor', family: 'Papilionidae', path: agenor,
+    parentSpecies: { id: 'A91', rank: 'species', name: 'Papilio agenor', common: 'Great Mormon' }, subspecies: [], subspeciesCount: null,
+  }));
+  const { container } = render(Species, { id: 'U9' });
+  await screen.findByRole('heading', { level: 1, name: 'Papilio agenor polymnestor' });
+  const crumbs = screen.getByRole('navigation', { name: 'Location' });
+  expect(within(crumbs).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+    ['Butterflies', '#/explore'], ['Papilionidae', '#/explore/A2'], ['Papilio', '#/explore/A90'], ['Papilio agenor', '#/species/A91'],
+  ]);
+  expect(within(crumbs).getByRole('link', { name: 'Papilio agenor' }).classList.contains('bn')).toBe(true);
+  expect(container.querySelector('.sph .path').textContent).toBe('Papilionidae › Papilio › Papilio agenor');
+});
+
+test('a species with subspecies shows them in a Subspecies row, with how many are photographed', async () => {
+  const sub = (id, name, got) => ({ id, rank: 'species', name, common: null, family: 'Papilionidae', active: true, source: 'manual',
+    subspeciesOf: 'A91', species: { got, total: 1 }, cover: null });
+  getTaxon.mockResolvedValue(plainTiger({
+    id: 'A91', name: 'Papilio agenor', common: 'Great Mormon', family: 'Papilionidae', path: agenor, parentSpecies: null,
+    subspecies: [sub('U9', 'Papilio agenor polymnestor', 1), sub('U10', 'Papilio agenor agenor', 0)], subspeciesCount: { got: 1, total: 2 },
+  }));
+  render(Species, { id: 'A91' });
+  const row = await screen.findByRole('region', { name: 'Subspecies' });
+  expect(within(row).getByText('1 of 2 subspecies photographed')).toBeTruthy();
+  expect(within(row).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/species/U9', '#/species/U10']);
+});
+
+test('a species without subspecies has no Subspecies row', async () => {
+  getTaxon.mockResolvedValue(plainTiger({ subspecies: [], subspeciesCount: { got: 0, total: 0 } }));
+  render(Species, { id: 'A5' });
+  await screen.findByRole('heading', { level: 1, name: 'Danaus chrysippus' });
+  expect(screen.queryByRole('region', { name: 'Subspecies' })).toBeNull();
+});
+
 test('Delete… on a custom species counts its gallery’s photos', async () => {
   getTaxon.mockResolvedValue(custom({ photoCount: 2, species: { got: 1, total: 1 } }));
   getPhotos.mockResolvedValue([photo(1, [], { taxonId: 'U3' }), photo(2, [], { taxonId: 'U3' })]);
@@ -649,7 +764,6 @@ async function addFromPicker(dialog) {
   await fireEvent.input(within(dialog).getByRole('combobox'), { target: { value: 'Neptis sankara' } });
   await fireEvent.click(await within(dialog).findByRole('option', { name: 'Add “Neptis sankara” as a custom species' }));
   const add = await screen.findByRole('dialog', { name: 'Add a species' });
-  await fireEvent.click((await within(add).findAllByRole('radio'))[0]);
   await vi.waitFor(() => expect(within(add).getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(within(add).getByRole('button', { name: 'Add' }));
 }
@@ -658,7 +772,8 @@ const customSetup = () => {
   search.mockResolvedValue([]);
   getChildren.mockResolvedValue([{ id: 'A1', rank: 'family', name: 'Nymphalidae', common: null, family: 'Nymphalidae', species: { got: 0, total: 1 } }]);
   checkCustomName.mockResolvedValue({ ok: true, name: 'Neptis sankara' });
-  addCustomSpecies.mockResolvedValue({ id: 'U3', rank: 'species', name: 'Neptis sankara', common: null, family: 'Nymphalidae', source: 'manual' });
+  addCustomSpecies.mockResolvedValue({ id: 'U3', rank: 'species', name: 'Neptis sankara', common: null, family: 'Nymphalidae', source: 'manual',
+    path: [{ id: 'G:butterflies', rank: 'group', name: 'Butterflies' }, { id: 'A44', rank: 'genus', name: 'Neptis' }] });
 };
 
 test('a species added from the bulk Move picker whose move then fails is named in the picker’s message', async () => {
@@ -670,7 +785,7 @@ test('a species added from the bulk Move picker whose move then fails is named i
   await addFromPicker(dialog);
 
   await vi.waitFor(() => expect(movePhotos).toHaveBeenCalledWith([3, 2], 'U3'));
-  expect((await within(dialog).findByRole('alert')).textContent).toBe('Neptis sankara was added to Custom additions. That species folder is read-only.');
+  expect((await within(dialog).findByRole('alert')).textContent).toBe('Neptis sankara was added to the genus Neptis. That species folder is read-only.');
   expect(dialog.isConnected).toBe(true);
 });
 

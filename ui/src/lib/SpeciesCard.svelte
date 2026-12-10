@@ -16,6 +16,7 @@
   /**
    * A species card: cover photo (or a drawing until one exists) and names (prototype spCard). `strip` = narrow card for
    * Home strips: there a species not yet photographed (Next on your list) has its outline over a strip of grass (Meadow §4).
+   * A subspecies (`subspeciesOf`, a custom three-word name under its species) carries a small "subspecies" label.
    */
   let { taxon, i = 0, strip = false } = $props();
   let n = $derived(names(taxon));
@@ -38,6 +39,7 @@
     {/if}
     <span class="pc">{got ? PHOTOGRAPHED : 'On your list'}</span>
     {#if taxon.source === 'manual'}<span class="badge custom">Custom</span>{/if}
+    {#if taxon.subspeciesOf}<span class="badge">subspecies</span>{/if}
     {#if !taxon.active}<span class="badge">Not in the current India list</span>{/if}
     {#if taxon.toSort > 0}<span class="badge warn">{splitBadge(taxon.toSort)}</span>{/if}
   </div>

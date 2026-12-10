@@ -1,5 +1,6 @@
 package com.butterflyatlas.app.updates;
 
+import com.butterflyatlas.app.photos.SpeciesFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,7 +31,6 @@ import java.util.function.Consumer;
 final class Folders {
 
     private static final Logger LOG = LoggerFactory.getLogger(Folders.class);
-    private static final Set<String> CLUTTER = Set.of(".ds_store", "thumbs.db", "desktop.ini");
 
     /** Runs before a folder is read (tests make a read fail). */
     static volatile Consumer<Path> reading = folder -> { };
@@ -126,9 +126,7 @@ final class Folders {
 
     /** {@code .DS_Store}, an AppleDouble {@code ._*}, {@code Thumbs.db} or {@code desktop.ini}: a regular file. */
     static boolean clutter(Path entry) {
-        String name = entry.getFileName().toString();
-        return (CLUTTER.contains(name.toLowerCase(Locale.ROOT)) || name.startsWith("._"))
-                && Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS);
+        return SpeciesFiles.clutter(entry);
     }
 
     private static List<Path> entries(Path dir) throws IOException {

@@ -49,6 +49,9 @@ POST /api/update/apply | taxonomy updates
 POST /api/update/dismiss | taxonomy updates
 POST /api/update/later | taxonomy updates
 POST /api/update/retry | taxonomy updates
+GET /api/placement | taxonomy updates
+POST /api/placement/apply | taxonomy updates
+POST /api/placement/later | taxonomy updates
 
 GET /api/place-update | place updates
 POST /api/place-update/dismiss | place updates

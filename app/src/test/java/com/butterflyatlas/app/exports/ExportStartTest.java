@@ -357,6 +357,21 @@ class ExportStartTest {
     }
 
     @Test
+    void aPlacedCustomSpeciesGoesUnderItsGenusAsAnyOtherAndIsCustomInTheList() throws Exception {
+        TestBundles.addCustom(f.db, "U2", "genus", "Neptis", "A2", "A1");
+        TestBundles.addCustom(f.db, "U1", "species", "Neptis sankara", "U2", "A1");
+        f.photo("U1", "Neptis_sankara_01.jpg", TestImages.jpeg(16, 12, 4), null);
+
+        Exports.Export export = f.exports.start(f.request("taxa=U1", "both"));
+
+        assertThat(f.exports.store().targets(export.id()))
+                .containsExactly("Nymphalidae/Danainae/Neptis/Neptis_sankara/Neptis_sankara_01.jpg");
+        String csv = Files.readString(f.dest.resolve("Butterfly_Atlas_export_2026-10-09").resolve("species-list.csv"),
+                StandardCharsets.UTF_8);
+        assertThat(csv).contains("\r\nNymphalidae,Danainae,,Neptis,Neptis sankara,,1,,Custom,U1\r\n");
+    }
+
+    @Test
     void oneExportAtATime() {
         f.exports.start(f.request("", "photos"));
 

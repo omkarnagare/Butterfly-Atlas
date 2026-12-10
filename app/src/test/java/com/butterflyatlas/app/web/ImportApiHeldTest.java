@@ -157,7 +157,7 @@ class ImportApiHeldTest {
         long tag = JSON.readTree(send("POST", "api/tags", "{\"label\":\"Garden\"}").body()).get("id").asLong();
         String place = JSON.readTree(send("POST", "api/places", "{\"name\":\"Tamhini\",\"parentId\":\"P2\"}").body())
                 .get("id").asText();
-        String species = JSON.readTree(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Neptis sankara\"}")
+        String species = JSON.readTree(send("POST", "api/custom-species", "{\"familyId\":\"A1\",\"name\":\"Danaus sankara\"}")
                 .body()).get("id").asText();
         ok(send("POST", "api/imports/" + id + "/assign", "{\"itemIds\":[" + ids.get(0) + "],\"taxonId\":\"" + species + "\"}"));
         ok(send("POST", "api/imports/" + id + "/assign", "{\"itemIds\":[" + ids.get(1) + "],\"taxonId\":\"A5\"}"));

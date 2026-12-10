@@ -6,8 +6,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -21,17 +23,21 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * A species' photo files when the species is renamed (5a contract §3): inside the caller's database write, every live
  * photo moves to the new folder, its file renamed from {@code <Old_name>_NN.ext} to {@code <New_name>_NN.ext} (a file
  * named by hand keeps its name); photos in Recently deleted get the new name for their restore (their files in
  * {@code .deleted/} stay). The caller passes {@link #undo} to {@code Database.write(work, undo)}, and once the write has
- * committed calls {@link #removeOldFolder} for the old folder, removed only when empty. One use per write.
+ * committed calls {@link #removeOldFolder} for the old folder, removed only when empty (with the emptied folders above
+ * it). One use per write.
  */
 public final class SpeciesFiles {
 
     private static final Logger LOG = LoggerFactory.getLogger(SpeciesFiles.class);
+    /** The clutter a file browser leaves in a folder, without case ({@code ._*} files too). */
+    private static final Set<String> CLUTTER = Set.of(".ds_store", "thumbs.db", "desktop.ini");
 
     private final Path data;
     private final FileMoves moves = new FileMoves();
@@ -134,7 +140,7 @@ public final class SpeciesFiles {
     /** After the commit: the old folder is removed when nothing is left in it (a file the user put there keeps it). */
     public void removeOldFolder() {
         if (oldFolder != null) {
-            removeIfEmpty(oldFolder);
+            removeEmptyUp(data, oldFolder);
         }
     }
 
@@ -149,6 +155,62 @@ public final class SpeciesFiles {
     /** Removes the species folder {@code folder} (relative to the data folder {@code data}) when it is empty. */
     public static void removeIfEmpty(Path data, String folder) {
         removeIfEmpty(PhotoFiles.resolve(data, folder));
+    }
+
+    /**
+     * Removes {@code folder} (relative to the data folder {@code data}) when it is empty, then each folder above it up to
+     * {@code images/} (not included) while it is empty too: a custom species' files gone from a genus leave no empty
+     * folders behind. A folder holding anything but a file browser's clutter ({@link #clutter}) stays, and so do those
+     * above it.
+     */
+    public static void removeEmptyWithParents(Path data, String folder) {
+        removeEmptyUp(data, PhotoFiles.resolve(data, folder));
+    }
+
+    private static void removeEmptyUp(Path data, Path folder) {
+        Path images = data.resolve("images");
+        Path dir = folder;
+        while (dir != null && dir.startsWith(images) && !dir.equals(images)) {
+            if (!removeEmpty(dir)) {
+                return;
+            }
+            dir = dir.getParent();
+        }
+    }
+
+    /** Removes an empty folder (its clutter with it); true when it is gone (or never was), false when it stays. */
+    private static boolean removeEmpty(Path dir) {
+        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+            return !Files.exists(dir, LinkOption.NOFOLLOW_LINKS);
+        }
+        try {
+            List<Path> entries;
+            try (Stream<Path> list = Files.list(dir)) {
+                entries = list.toList();
+            }
+            if (!entries.stream().allMatch(SpeciesFiles::clutter)) {
+                LOG.info("Kept {}: it still holds files", dir);
+                return false;
+            }
+            for (Path entry : entries) {
+                Files.deleteIfExists(entry);
+            }
+            Files.deleteIfExists(dir);
+            return true;
+        } catch (DirectoryNotEmptyException e) {
+            LOG.info("Kept {}: it still holds files", dir);
+            return false;
+        } catch (IOException | UncheckedIOException e) {
+            LOG.warn("Could not remove {}", dir, e);
+            return false;
+        }
+    }
+
+    /** {@code .DS_Store}, an AppleDouble {@code ._*}, {@code Thumbs.db} or {@code desktop.ini}: a regular file. */
+    public static boolean clutter(Path entry) {
+        String name = entry.getFileName().toString();
+        return (CLUTTER.contains(name.toLowerCase(Locale.ROOT)) || name.startsWith("._"))
+                && Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS);
     }
 
     private static void removeIfEmpty(Path folder) {

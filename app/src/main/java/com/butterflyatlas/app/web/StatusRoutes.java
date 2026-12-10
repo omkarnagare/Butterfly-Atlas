@@ -48,7 +48,7 @@ final class StatusRoutes {
     record Status(boolean rescanning, Rescan.Progress rescan, Thumbnails.Progress previews, int deletedCount,
                   ConsumerRunner.Progress processing, @JsonProperty("import") Imports.Working importing,
                   List<Imports.Working> stoppedImports, Exports.Status export, UpdateViews.Status taxonomyUpdate,
-                  int splitsToSort, int customMatches, LibraryDrive.Problem library, PlaceNotes.Status placeUpdate,
+                  int splitsToSort, int customMatches, UpdateViews.PlacementStatus placement, LibraryDrive.Problem library, PlaceNotes.Status placeUpdate,
                   Backups.Status backup, HeicStatus heic, List<Rescan.Left> rescanLeft, long libraryVersion, String theme,
                   LibraryChange.Changing changing, SetupService.Moved libraryMoved, LibrarySync.Publishing publish,
                   LibrarySync.OpenedElsewhere openedElsewhere, String syncNote) {
@@ -163,7 +163,7 @@ final class StatusRoutes {
         LibrarySync.StatusPart s = sync.get();
         return new Status(rescan.running(), rescan.progress(), thumbnails.progress(), lastDeleted, processing.progress(),
                 i.working(), i.stopped(), lastExport.export(), updates.status().orElse(null), updates.splitsToSort(),
-                updates.customMatches(), drive.problem(), placeNotes.status(), lastBackup.backup(), HeicStatus.current(),
+                updates.customMatches(), updates.placementStatus(), drive.problem(), placeNotes.status(), lastBackup.backup(), HeicStatus.current(),
                 rescan.left(), photos.libraryVersion(), theme.get(), changing.get(), libraryMoved.get(), s.publish(),
                 s.openedElsewhere(), s.syncNote());
     }

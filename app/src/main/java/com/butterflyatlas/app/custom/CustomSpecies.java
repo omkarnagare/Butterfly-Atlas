@@ -8,27 +8,33 @@ import com.butterflyatlas.app.library.OpenImports;
 import com.butterflyatlas.app.photos.FileNames;
 import com.butterflyatlas.app.photos.SpeciesFiles;
 import com.butterflyatlas.app.photos.TaxonRef;
+import com.butterflyatlas.app.taxa.Placement;
 import com.butterflyatlas.app.taxa.TaxonService;
 import com.butterflyatlas.app.taxa.TaxonSnapshot;
 import com.butterflyatlas.app.taxa.TaxonViews.TaxonDetail;
 import com.butterflyatlas.app.taxonomy.BundleLoader;
 
+import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
 /**
- * The user's own species, under the group's Custom additions (5a contract §2, §3; design D3–D7): a confirmed species the
- * bundled list lacks, with its family, scientific name and optional common name. Ids {@code U1}, {@code U2}, … are never
- * reused. Counted in the group's totals only, never in its family's.
+ * The user's own species (5a contract §2, §3; custom species in their families, contract §3, §4): a confirmed species
+ * the bundled list lacks, with its scientific name and optional common name, in its genus (named by the first word; a
+ * new genus is made with it, see {@link Placement}) and counted there up to the group. While the library is unplaced
+ * (some custom species still under Custom additions) a new one goes there the old way, with its family, until the
+ * one-time placement. Ids {@code U1}, {@code U2}, … (shared with custom genera) are never reused.
  */
 public final class CustomSpecies {
 
@@ -38,10 +44,25 @@ public final class CustomSpecies {
     static final String GROUP = "butterflies";
 
     /**
-     * The answer of a name check: {@code ok} with the name as it would be stored, or the reason it cannot be used
-     * ({@code invalid}, {@code in_list}, {@code name_exists}) with the species that has it (null for {@code invalid}).
+     * The answer of a name check: {@code ok} with the name as it would be stored and where it would go, or the reason it
+     * cannot be used ({@code invalid}, {@code in_list}, {@code name_exists}) with the species that has it (null for
+     * {@code invalid}).
      */
-    public record Check(boolean ok, String name, String code, String message, TaxonRef taxon) {
+    public record Check(boolean ok, String name, String code, String message, TaxonRef taxon, Placement.View placement) {
+    }
+
+    /**
+     * Where a new genus goes, as the user chose it (ignored for a known genus): the family, its subfamily when it has
+     * any, and a tribe of that subfamily or none ("Not sure").
+     */
+    public record Place(String familyId, String subfamilyId, String tribeId) {
+
+        public static final Place NONE = new Place(null, null, null);
+
+        /** The family only (the old way, or a family with no subfamilies). */
+        public static Place family(String familyId) {
+            return new Place(familyId, null, null);
+        }
     }
 
     private final Supplier<Library> library;
@@ -55,31 +76,41 @@ public final class CustomSpecies {
         this.clock = clock;
     }
 
-    /** Whether {@code rawName} can be the name of a new custom species, or of {@code id} (renamed); null for none. */
+    /**
+     * Whether {@code rawName} can be the name of a new custom species, or of {@code id} (renamed; null for none), and
+     * where it would go.
+     */
     public Check check(String rawName, String id) {
         String name;
         try {
             name = CustomNames.name(rawName);
         } catch (AtlasException e) {
-            return new Check(false, null, e.code(), e.getMessage(), null);
+            return new Check(false, null, e.code(), e.getMessage(), null, null);
         }
         try {
-            library.get().database().read(c -> {
+            Placement.View placement = library.get().database().read(c -> {
                 CustomNames.requireFree(c, name, id);
-                return null;
+                return Placement.view(c, name, id);
             });
+            return new Check(true, name, null, null, null, placement);
         } catch (NameBlocked e) {
-            return new Check(false, null, e.code(), e.getMessage(), e.taxon());
+            return new Check(false, null, e.code(), e.getMessage(), e.taxon(), null);
         }
-        return new Check(true, name, null, null, null);
+    }
+
+    /** As {@link #add(Place, String, String)} with the family only (a known genus, or the old way). */
+    public TaxonDetail add(String familyId, String rawName, String rawCommon) {
+        return add(Place.family(familyId), rawName, rawCommon);
     }
 
     /**
-     * Adds a custom species of the official family {@code familyId}. Adding, renaming and deleting are refused while a
-     * taxonomy update runs, waits or is paused.
+     * Adds a custom species: in its genus, a new genus made where {@code place} says (400 {@code place_needed} or
+     * {@code bad_place}, see {@link Placement#parentForNew}); while the library is unplaced, under Custom additions with
+     * its genus' family, or {@code place}'s for a new genus (400 {@code place_needed} without one). Adding, renaming and
+     * deleting are refused while a taxonomy update runs, waits or is paused.
      */
-    public TaxonDetail add(String familyId, String rawName, String rawCommon) {
-        return changed(library.get().gate().whileOpen(() -> added(familyId, rawName, rawCommon)));
+    public TaxonDetail add(Place place, String rawName, String rawCommon) {
+        return changed(library.get().gate().whileOpen(() -> added(rawName, rawCommon, place)));
     }
 
     /** Runs {@code listener} after each add, rename and delete (a taxonomy update's match count follows them). */
@@ -92,34 +123,78 @@ public final class CustomSpecies {
         return result;
     }
 
-    private TaxonDetail added(String familyId, String rawName, String rawCommon) {
+    private TaxonDetail added(String rawName, String rawCommon, Place place) {
         String name = CustomNames.name(rawName);
         String common = CustomNames.common(rawCommon);
+        Place where = place == null ? Place.NONE : place;
         String id = library.get().database().write(c -> {
-            requireFamily(c, familyId);
             CustomNames.requireFree(c, name, null);
-            String added = "U" + (lastNumber(c) + 1);
-            String additions = BundleLoader.additionsId(GROUP);
+            long last = Placement.lastNumber(c);
+            String added = "U" + (last + 1);
+            Instant now = clock.instant();
+            Spot spot = spot(c, name, null, where, () -> "U" + (last + 2), now);
             try (PreparedStatement ps = c.prepareStatement("INSERT INTO taxon (id, parent_id, rank, name, common_name,"
                     + " group_key, source, inat_id, ancestor_path, folder_name, active, sort_key, family_id)"
                     + " VALUES (?, ?, 'species', ?, ?, ?, 'manual', NULL, ?, ?, 1, ?, ?)")) {
                 ps.setString(1, added);
-                ps.setString(2, additions);
+                ps.setString(2, spot.parentId());
                 ps.setString(3, name);
                 ps.setString(4, common);
                 ps.setString(5, GROUP);
-                ps.setString(6, "/" + BundleLoader.groupId(GROUP) + "/" + additions + "/" + added + "/");
+                ps.setString(6, spot.path() + added + "/");
                 ps.setString(7, folderName(name, added));
                 ps.setString(8, sortKey(name));
-                ps.setString(9, familyId);
+                ps.setString(9, spot.familyId());
                 ps.executeUpdate();
             }
             index(c, added, name, common);
-            ChangeLog.record(c, clock.instant(), ADD, ChangeLog.payload("id", added, "name", name, "common", common,
-                    "familyId", familyId));
+            ChangeLog.record(c, now, ADD, ChangeLog.payload("id", added, "name", name, "common", common,
+                    "familyId", spot.familyId()));
             return added;
         });
         return taxa.taxon(id);
+    }
+
+    /** Where a custom species goes: its parent, the parent's path, its family. */
+    private record Spot(String parentId, String path, String familyId) {
+    }
+
+    /**
+     * Where the species {@code id} (null: a new one) named {@code name} goes. Unplaced library: Custom additions, of its
+     * genus' family, else {@code place}'s family (400 {@code place_needed} without one; for a rename its own family is
+     * kept). Placed: its own genus when the genus word is that genus' name, else the genus of that name, else a new
+     * custom genus numbered {@code newGenusId} where {@code place} says.
+     */
+    private static Spot spot(Connection c, String name, Row old, Place place, Supplier<String> newGenusId, Instant now)
+            throws SQLException {
+        String genusName = Placement.genusName(name);
+        if (old != null ? Placement.additionsId().equals(old.parentId()) : !Placement.placed(c)) {
+            Optional<Placement.Genus> genus = Placement.find(c, genusName);
+            String familyId;
+            if (genus.isPresent() && genus.get().familyId() != null) {
+                familyId = genus.get().familyId();
+            } else if (place.familyId() != null && !place.familyId().isBlank()) {
+                requireFamily(c, place.familyId());
+                familyId = place.familyId();
+            } else if (old != null) {
+                familyId = old.familyId();
+            } else {
+                throw Placement.placeNeeded("Choose the family.");
+            }
+            String additions = Placement.additionsId();
+            return new Spot(additions, "/" + BundleLoader.groupId(GROUP) + "/" + additions + "/", familyId);
+        }
+        Optional<Placement.Genus> genus = Placement.own(c, old == null ? null : old.id(), genusName);
+        if (genus.isEmpty()) {
+            genus = Placement.find(c, genusName);
+        }
+        if (genus.isPresent()) {
+            return new Spot(genus.get().id(), genus.get().path(), genus.get().familyId());
+        }
+        Placement.Parent parent = Placement.parentForNew(c, genusName, place.familyId(), place.subfamilyId(), place.tribeId());
+        String genusId = newGenusId.get();
+        Placement.addGenus(c, genusId, genusName, parent, now);
+        return new Spot(genusId, parent.path() + genusId + "/", parent.familyId());
     }
 
     /**
@@ -128,9 +203,19 @@ public final class CustomSpecies {
      * when that leaves it empty.
      */
     public TaxonDetail rename(String id, String rawName, String rawCommon) {
+        return rename(id, rawName, rawCommon, Place.NONE);
+    }
+
+    /**
+     * Renames a custom species, as above; a new genus word moves it, rows and files, to that genus (across families too;
+     * a new genus is made where {@code place} says, as on add), and a custom genus it leaves empty is removed.
+     */
+    public TaxonDetail rename(String id, String rawName, String rawCommon, Place place) {
         Library lib = library.get();
+        Place where = place == null ? Place.NONE : place;
         return changed(lib.gate().whileOpen(() -> movesFolder(lib, id, rawName)
-                ? lib.photoHold().whileFree(() -> renamed(id, rawName, rawCommon)) : renamed(id, rawName, rawCommon)));
+                ? lib.photoHold().whileFree(() -> renamed(id, rawName, rawCommon, where))
+                : renamed(id, rawName, rawCommon, where)));
     }
 
     /** Whether a rename gives a new scientific name, so the folder moves (refused while a backup holds the photos). */
@@ -139,11 +224,13 @@ public final class CustomSpecies {
         return lib.database().read(c -> !custom(c, id).name().equals(name));
     }
 
-    private TaxonDetail renamed(String id, String rawName, String rawCommon) {
+    private TaxonDetail renamed(String id, String rawName, String rawCommon, Place place) {
         String name = CustomNames.name(rawName);
         String common = CustomNames.common(rawCommon);
         Library lib = library.get();
         SpeciesFiles files = new SpeciesFiles(lib.folder());
+        List<String> made = new ArrayList<>();
+        String[] emptied = new String[1];
         boolean moved = lib.database().write(c -> {
             Row old = custom(c, id);
             boolean renamed = !old.name().equals(name);
@@ -153,14 +240,25 @@ public final class CustomSpecies {
             if (renamed) {
                 CustomNames.requireFree(c, name, id);
             }
+            Instant now = clock.instant();
             String oldFolder = folder(c, id);
+            Spot spot = renamed ? spot(c, name, old, place, () -> {
+                try {
+                    return "U" + (Placement.lastNumber(c) + 1);
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            }, now) : new Spot(old.parentId(), null, old.familyId());
             try (PreparedStatement ps = c.prepareStatement("UPDATE taxon SET name = ?, common_name = ?, sort_key = ?,"
-                    + " folder_name = ? WHERE id = ?")) {
+                    + " folder_name = ?, parent_id = ?, ancestor_path = coalesce(?, ancestor_path), family_id = ? WHERE id = ?")) {
                 ps.setString(1, name);
                 ps.setString(2, common);
                 ps.setString(3, sortKey(name));
                 ps.setString(4, folderName(name, id));
-                ps.setString(5, id);
+                ps.setString(5, spot.parentId());
+                ps.setString(6, spot.path() == null ? null : spot.path() + id + "/");
+                ps.setString(7, spot.familyId());
+                ps.setString(8, id);
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = c.prepareStatement("DELETE FROM taxon_fts WHERE taxon_id = ? AND kind IN ('name', 'common')")) {
@@ -168,18 +266,46 @@ public final class CustomSpecies {
                 ps.executeUpdate();
             }
             index(c, id, name, common);
-            Instant now = clock.instant();
             if (renamed) {
-                files.rename(c, id, oldFolder, folder(c, id), old.name(), name, now);
+                String newFolder = folder(c, id);
+                made.addAll(newParents(lib, newFolder));
+                files.rename(c, id, oldFolder, newFolder, old.name(), name, now);
             }
             ChangeLog.record(c, now, RENAME, ChangeLog.payload("id", id, "from", old.name(), "to", name,
                     "fromCommon", old.common(), "toCommon", common));
+            if (!spot.parentId().equals(old.parentId())) {
+                emptied[0] = Placement.removeGenusIfEmpty(c, old.parentId(), now);
+            }
             return renamed;
-        }, files::undo);
+        }, () -> {
+            files.undo();
+            made.forEach(folder -> SpeciesFiles.removeIfEmpty(lib.folder(), folder)); // deepest first
+        });
         if (moved) {
             files.removeOldFolder();
         }
+        if (emptied[0] != null) {
+            SpeciesFiles.removeEmptyWithParents(lib.folder(), emptied[0]);
+        }
         return taxa.taxon(id);
+    }
+
+    /**
+     * The folders above a species' new folder (up to {@code images/}, not included) that are not there yet, deepest first
+     * (the order an undo removes them in).
+     */
+    private static List<String> newParents(Library lib, String folder) {
+        List<String> missing = new ArrayList<>();
+        int end = folder.lastIndexOf('/', folder.length() - 2);
+        while (end > 0) {
+            String parent = folder.substring(0, end + 1);
+            if (parent.equals("images/") || Files.exists(lib.folder().resolve(parent))) {
+                break;
+            }
+            missing.add(parent);
+            end = folder.lastIndexOf('/', end - 1);
+        }
+        return missing;
     }
 
     /**
@@ -195,16 +321,17 @@ public final class CustomSpecies {
 
     private void deleted(String id) {
         Library lib = library.get();
-        String folder;
+        List<String> folders;
         // the open imports whose items lose the species: marked while the write runs, their revisions up once it committed
         try (OpenImports.Change change = lib.openImports().change()) {
-            folder = deletedRow(lib, id, change);
+            folders = deletedRow(lib, id, change);
             change.committed();
         }
-        SpeciesFiles.removeIfEmpty(lib.folder(), folder);
+        folders.forEach(folder -> SpeciesFiles.removeEmptyWithParents(lib.folder(), folder));
     }
 
-    private String deletedRow(Library lib, String id, OpenImports.Change change) {
+    /** Deletes the row; returns its folder and, when a custom genus went with it, the genus' folder. */
+    private List<String> deletedRow(Library lib, String id, OpenImports.Change change) {
         return lib.database().write(c -> {
             Row row = custom(c, id);
             lib.openImports().refuseWhileFiling(ImportSpeciesChoices.choosing(c, id), OpenImports.SPECIES_FILING);
@@ -222,7 +349,12 @@ public final class CustomSpecies {
             }
             ChangeLog.record(c, now, DELETE, ChangeLog.payload("id", id, "name", row.name(), "common", row.common(),
                     "familyId", row.familyId(), "words", words));
-            return gone;
+            List<String> folders = new ArrayList<>(List.of(gone));
+            String genus = Placement.removeGenusIfEmpty(c, row.parentId(), now);
+            if (genus != null) {
+                folders.add(genus);
+            }
+            return folders;
         });
     }
 
@@ -264,19 +396,19 @@ public final class CustomSpecies {
     }
 
     /** A custom species' row. */
-    record Row(String id, String name, String common, String familyId) {
+    record Row(String id, String name, String common, String familyId, String parentId) {
     }
 
     /** The custom species {@code id}, or 404 {@code not_found}. */
     static Row custom(Connection c, String id) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT id, name, common_name, family_id FROM taxon WHERE id = ?"
-                + " AND source = 'manual' AND rank = 'species'")) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT id, name, common_name, family_id, parent_id FROM taxon"
+                + " WHERE id = ? AND source = 'manual' AND rank = 'species'")) {
             ps.setString(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
                     throw AtlasException.notFound("There is no custom species " + id + " in your atlas.");
                 }
-                return new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4));
+                return new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5));
             }
         }
     }
@@ -320,23 +452,6 @@ public final class CustomSpecies {
                 if (!rs.next()) {
                     throw CustomNames.invalid("Choose the species' family.");
                 }
-            }
-        }
-    }
-
-    /**
-     * The highest custom species number ever given: those in the library and those added and deleted (or merged) since
-     * (change_log; a taxonomy update's {@code taxon.add} of an official {@code A…} id does not count).
-     */
-    private static long lastNumber(Connection c) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT max(n) FROM ("
-                + "SELECT CAST(substr(id, 2) AS INTEGER) AS n FROM taxon WHERE id GLOB 'U[0-9]*'"
-                + " UNION ALL SELECT CAST(substr(json_extract(payload_json, '$.id'), 2) AS INTEGER) FROM change_log"
-                + " WHERE kind = ? AND json_extract(payload_json, '$.id') GLOB 'U[0-9]*')")) {
-            ps.setString(1, ADD);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                return rs.getLong(1);
             }
         }
     }

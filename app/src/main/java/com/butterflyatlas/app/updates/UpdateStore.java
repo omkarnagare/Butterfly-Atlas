@@ -14,6 +14,8 @@ final class UpdateStore {
 
     static final String BUNDLE = "bundle";
     static final String MATCH = "match";
+    /** The one-time placement of custom species in their genera (custom species in their families, contract §6). */
+    static final String PLACE = "place";
 
     static final String PLAN = "plan";
     static final String MOVES = "moves";
@@ -29,6 +31,10 @@ final class UpdateStore {
 
         boolean match() {
             return MATCH.equals(kind);
+        }
+
+        boolean place() {
+            return PLACE.equals(kind);
         }
     }
 

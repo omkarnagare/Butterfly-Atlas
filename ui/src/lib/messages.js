@@ -44,6 +44,7 @@ export const SPECIES_LIST_CSV = 'Species list (CSV)';
 export const PAUSED_TAXONOMY_UPDATE = 'Paused taxonomy update';
 export const TAXONOMY_UPDATED = 'Taxonomy updated';
 export const CUSTOM_SPECIES_MERGED = 'Custom species merged';
+export const CUSTOM_SPECIES_PLACED = 'Custom species placed';
 export const PAUSED_EXPORT = 'Paused export';
 export const IMPORTS_THAT_STOPPED = 'Imports that stopped';
 

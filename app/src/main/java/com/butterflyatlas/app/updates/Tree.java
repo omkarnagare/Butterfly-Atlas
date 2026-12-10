@@ -107,6 +107,11 @@ final class Tree {
         nodes.put(node.id, node);
     }
 
+    /** Takes a taxon out (a custom genus folded into an official one: its children are elsewhere by now). */
+    void remove(String id) {
+        nodes.remove(id);
+    }
+
     Node get(String id) {
         return nodes.get(id);
     }

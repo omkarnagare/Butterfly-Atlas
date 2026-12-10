@@ -117,7 +117,7 @@ public final class FilterQuery {
 
     /**
      * A matching photo to export: what its target name is made from (its file name and its species' names, family…genus
-     * null where its line has none, and whether the species is a custom one) and its size; whether it is RAW or HEIC
+     * null where its line has none, and whether the species is a custom one still under Custom additions) and its size; whether it is RAW or HEIC
      * (exported exactly, with any location it holds).
      */
     public record ExportPhoto(long id, String taxonId, String fileName, long bytes, String family,

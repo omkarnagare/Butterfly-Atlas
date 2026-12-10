@@ -586,15 +586,20 @@ public final class SmokeTest {
             http.call("GET /api/taxa/{id}", "/api/taxa/" + species, null, 200);
             Json summary = Json.parse(http.call("GET /api/summary", "/api/summary", null, 200).text());
             String family = summary.str("families.0.id");
-            http.call("GET /api/taxa/{id}/children", "/api/taxa/" + family + "/children", null, 200);
+            Json children = Json.parse(http.call("GET /api/taxa/{id}/children", "/api/taxa/" + family + "/children", null, 200)
+                    .text());
+            String subfamily = children.str("children.0.id"); // a new genus goes under a subfamily of its family
             http.call("POST /api/taxa/{id}/search-words", "/api/taxa/" + species + "/search-words", "{\"word\":\"smokeword\"}", 200);
             http.call("DELETE /api/taxa/{id}/search-words", "/api/taxa/" + species + "/search-words?word=smokeword", null, 200);
             http.call("PUT /api/taxa/{id}/cover", "/api/taxa/" + species + "/cover", "{\"photoId\":" + coverId + "}", 200);
 
             // custom species
-            http.call("GET /api/custom-species/check", "/api/custom-species/check?name=" + enc("Smokeus testus"), null, 200);
+            Json check = Json.parse(http.call("GET /api/custom-species/check", "/api/custom-species/check?name="
+                    + enc("Smokeus testus"), null, 200).text());
+            expect("Smokeus".equals(check.str("placement.genus")), "the check does not say where the name goes: " + check);
             Resp custom = http.call("POST /api/custom-species", "/api/custom-species",
-                    "{\"familyId\":" + Json.quote(family) + ",\"name\":\"Smokeus testus\",\"common\":\"Smoke test butterfly\"}", null);
+                    "{\"familyId\":" + Json.quote(family) + ",\"subfamilyId\":" + Json.quote(subfamily)
+                            + ",\"name\":\"Smokeus testus\",\"common\":\"Smoke test butterfly\"}", null);
             expect(custom.status() == 200 || custom.status() == 201, "adding a custom species gave " + custom.status() + ": " + custom.text());
             String customId = Json.parse(custom.text()).str("id");
             expect(customId != null, "the custom species has no id: " + custom.text());
@@ -617,6 +622,11 @@ public final class SmokeTest {
             http.call("POST /api/custom-matches/{customId}/decline", "/api/custom-matches/none/decline", "{\"officialId\":\"none\"}", null);
             http.call("GET /api/place-update", "/api/place-update", null, null);
             http.call("POST /api/place-update/dismiss", "/api/place-update/dismiss", "{}", null);
+            // the placement of custom species: a new library has nothing under Custom additions
+            Json placement = Json.parse(http.call("GET /api/placement", "/api/placement", null, 200).text());
+            expect("none".equals(placement.str("state")), "a new library says its placement is " + placement.str("state"));
+            http.call("POST /api/placement/apply", "/api/placement/apply", "{\"genera\":[]}", 409);
+            http.call("POST /api/placement/later", "/api/placement/later", "{}", 204);
 
             // tags
             Resp tag = http.call("POST /api/tags", "/api/tags", "{\"label\":\"smoke_tag\"}", null);
@@ -1283,9 +1293,9 @@ public final class SmokeTest {
                         expect(r.next() && "ok".equals(r.getString(1)), "the copied " + db + " fails integrity_check");
                     }
                     try (ResultSet r = s.executeQuery("SELECT MAX(CAST(version AS INTEGER)) FROM flyway_schema_history WHERE success = 1")) {
-                        // The newest migration (V18, resting and basking, tag last used): raise this with every new migration.
-                        expect(r.next() && r.getInt(1) == 18, "the copied database is at schema version "
-                                + (r.getInt(1)) + ", not 18");
+                        // The newest migration (V19, the place kind of taxonomy updates): raise this with every new migration.
+                        expect(r.next() && r.getInt(1) == 19, "the copied database is at schema version "
+                                + (r.getInt(1)) + ", not 19");
                     }
                     try (ResultSet r = s.executeQuery("SELECT COUNT(*) FROM image")) {
                         expect(r.next() && r.getInt(1) == 4, "the copied database has " + r.getInt(1) + " photos, not 4");

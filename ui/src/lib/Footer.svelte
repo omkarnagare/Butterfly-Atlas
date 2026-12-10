@@ -134,7 +134,7 @@
 <footer class="foot">
   <div class="wrap">
     <div class="jobs">
-      <span class="sr-only" role="status">{updating ? 'Updating the taxonomy.' : status.rescanning ? 'Checking your photos.' : stepWords ? stepWords.phase : importWords ? importWords.phase : exporting ? 'Exporting photos.' : backingUp ? 'Backing up your library.' : previewsPending > 0 ? 'Preparing previews.' : ''}</span>
+      <span class="sr-only" role="status">{updating ? (updating.kind === 'place' ? 'Placing your custom species.' : 'Updating the taxonomy.') : status.rescanning ? 'Checking your photos.' : stepWords ? stepWords.phase : importWords ? importWords.phase : exporting ? 'Exporting photos.' : backingUp ? 'Backing up your library.' : previewsPending > 0 ? 'Preparing previews.' : ''}</span>
       {#if updating}
         <span class="job" aria-hidden="true"><span>{updateLine(updating)}</span></span>
         {#if updating.state === RUNNING && updating.total}

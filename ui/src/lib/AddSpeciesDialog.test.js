@@ -11,15 +11,31 @@ vi.mock('./api.js', async (original) => ({
 }));
 
 const fam = (id, name, common) => ({ id, rank: 'family', name, common, family: name, species: { got: 0, total: 1 } });
+const sub = (id, rank, name) => ({ id, rank, name, common: null, family: 'Nymphalidae', species: { got: 0, total: 1 } });
 const additions = { id: 'U:butterflies', rank: 'additions', name: 'Custom additions', common: null, family: null, species: { got: 0, total: 0 } };
+const children = {
+  'G:butterflies': [fam('A1', 'Nymphalidae', 'Brush-footed Butterflies'), fam('A2', 'Lycaenidae', 'Blues'), additions],
+  A1: [sub('A40', 'subfamily', 'Limenitidinae'), sub('A50', 'subfamily', 'Danainae')],
+  A2: [],
+  A40: [sub('A41', 'tribe', 'Neptini'), sub('A42', 'tribe', 'Limenitidini')],
+};
 const detail = (over) => ({
   id: 'U3', rank: 'species', name: 'Neptis sankara', common: null, family: 'Nymphalidae', familyId: 'A1', source: 'manual', ...over,
 });
+const crumb = (id, rank, name) => ({ id, rank, name, common: null });
+const NEPTIS = [crumb('A1', 'family', 'Nymphalidae'), crumb('A40', 'subfamily', 'Limenitidinae'), crumb('A41', 'tribe', 'Neptini'), crumb('A44', 'genus', 'Neptis')];
+const saved = (name) => name.trim().replace(/\s+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+/** Where a name goes: its genus in the list (Neptis), else a new genus. */
+const placementOf = (name, unplaced = false) => {
+  const genus = saved(name).split(' ')[0];
+  const known = genus === 'Neptis';
+  return { genus, newGenus: !known, path: known && !unplaced ? NEPTIS : [], ...(unplaced ? { unplaced: true } : {}) };
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
-  getChildren.mockResolvedValue([fam('A1', 'Nymphalidae', 'Brush-footed Butterflies'), fam('A2', 'Lycaenidae', 'Blues'), additions]);
-  checkCustomName.mockImplementation(async (name) => ({ ok: true, name: name.trim().replace(/\s+/g, ' ').replace(/^./, (c) => c.toUpperCase()) }));
+  getChildren.mockImplementation(async (id) => children[id] ?? []);
+  checkCustomName.mockImplementation(async (name) => ({ ok: true, name: saved(name), placement: placementOf(name) }));
 });
 
 afterEach(() => vi.useRealTimers());
@@ -27,36 +43,94 @@ afterEach(() => vi.useRealTimers());
 const nameField = () => screen.getByRole('textbox', { name: 'Scientific name' });
 const addButton = () => screen.getByRole('button', { name: 'Add' });
 
-test('offers the group’s families in their colours; Add waits for a family and a name that is ok', async () => {
+test('the name comes first; a genus in the list says where the species goes and asks nothing more', async () => {
   const onAdded = vi.fn();
   addCustomSpecies.mockResolvedValue(detail({ common: 'Broad-banded Sailer' }));
   render(AddSpeciesDialog, { onAdded, onClose: vi.fn() });
 
   expect(screen.getByRole('dialog', { name: 'Add a species' })).toBeTruthy();
   expect(document.activeElement).toBe(nameField());
-  const group = screen.getByRole('group', { name: 'Family' });
-  const radios = await within(group).findAllByRole('radio');
-  expect(radios.map((radio) => radio.closest('label').textContent.trim())).toEqual(['NymphalidaeBrush-footed Butterflies', 'LycaenidaeBlues']);
-  expect(getChildren).toHaveBeenCalledWith('G:butterflies');
-  expect(radios[0].closest('label').style.getPropertyValue('--fam').trim()).toBe('var(--f-nym)');
+  expect(screen.queryByRole('group', { name: 'Family' })).toBeNull();
+  expect(getChildren).not.toHaveBeenCalled();
   expect(addButton().getAttribute('aria-disabled')).toBe('true');
 
   await fireEvent.input(nameField(), { target: { value: 'neptis  sankara' } });
   await vi.waitFor(() => expect(checkCustomName).toHaveBeenCalledWith('neptis  sankara', expect.objectContaining({ signal: expect.any(AbortSignal) })));
   expect(await screen.findByText('Neptis sankara', { selector: 'i' })).toBeTruthy();
-  expect(addButton().getAttribute('aria-disabled')).toBe('true');
-  await fireEvent.submit(addButton().closest('form'));
-  expect(screen.getByRole('alert').textContent).toBe("Choose the species' family.");
-  expect(addCustomSpecies).not.toHaveBeenCalled();
-
-  await fireEvent.click(radios[0]);
-  expect(screen.queryByRole('alert')).toBeNull();
+  const status = document.getElementById(nameField().getAttribute('aria-describedby'));
+  expect(status.textContent).toContain('Goes under: Nymphalidae › Limenitidinae › Neptini › Neptis');
+  expect(within(status).getByText('Neptis', { selector: 'span' }).classList.contains('bn')).toBe(true);
+  expect(screen.queryByRole('group', { name: 'Family' })).toBeNull();
   await fireEvent.input(screen.getByRole('textbox', { name: 'Common name (optional)' }), { target: { value: ' Broad-banded Sailer ' } });
   expect(addButton().getAttribute('aria-disabled')).toBe('false');
   await fireEvent.click(addButton());
 
-  expect(addCustomSpecies).toHaveBeenCalledWith('A1', 'Neptis sankara', 'Broad-banded Sailer');
+  expect(addCustomSpecies).toHaveBeenCalledWith({ name: 'Neptis sankara', common: 'Broad-banded Sailer' });
   await vi.waitFor(() => expect(onAdded).toHaveBeenCalledWith(detail({ common: 'Broad-banded Sailer' })));
+});
+
+test('a new genus is said, and its family (pre-set from the page), subfamily and tribe or Not sure are asked before Add', async () => {
+  addCustomSpecies.mockResolvedValue(detail({ name: 'Athymodes nana' }));
+  const onAdded = vi.fn();
+  render(AddSpeciesDialog, { familyId: 'A1', onAdded, onClose: vi.fn() });
+  await fireEvent.input(nameField(), { target: { value: 'Athymodes nana' } });
+
+  const status = document.getElementById(nameField().getAttribute('aria-describedby'));
+  await vi.waitFor(() => expect(status.textContent).toContain('Athymodes is a new genus. Choose where it goes.'));
+  const families = await screen.findByRole('group', { name: 'Family' });
+  expect((await within(families).findByRole('radio', { name: /Nymphalidae/ })).checked).toBe(true);
+  expect(within(families).getAllByRole('radio')).toHaveLength(2);
+  const subfamilies = await screen.findByRole('group', { name: 'Subfamily' });
+  expect(addButton().getAttribute('aria-disabled')).toBe('true');
+  await fireEvent.submit(addButton().closest('form'));
+  expect(screen.getByRole('alert').textContent).toBe('Choose the subfamily for the new genus Athymodes.');
+  expect(addCustomSpecies).not.toHaveBeenCalled();
+
+  await fireEvent.click(within(subfamilies).getByRole('radio', { name: 'Limenitidinae' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  const tribes = await screen.findByRole('group', { name: 'Tribe' });
+  expect(addButton().getAttribute('aria-disabled')).toBe('true');
+  await fireEvent.click(within(tribes).getByRole('radio', { name: /^Not sure/ }));
+  await vi.waitFor(() => expect(addButton().getAttribute('aria-disabled')).toBe('false'));
+  await fireEvent.click(addButton());
+
+  expect(addCustomSpecies).toHaveBeenCalledWith({ name: 'Athymodes nana', common: null, familyId: 'A1', subfamilyId: 'A40', tribeId: null });
+  await vi.waitFor(() => expect(onAdded).toHaveBeenCalled());
+});
+
+test('while the custom species are still under Custom additions: a known genus goes there; a new genus asks its family alone', async () => {
+  checkCustomName.mockImplementation(async (name) => ({ ok: true, name: saved(name), placement: placementOf(name, true) }));
+  addCustomSpecies.mockResolvedValue(detail());
+  render(AddSpeciesDialog, { onAdded: vi.fn(), onClose: vi.fn() });
+  const status = document.getElementById(nameField().getAttribute('aria-describedby'));
+
+  await fireEvent.input(nameField(), { target: { value: 'Neptis sankara' } });
+  await vi.waitFor(() => expect(status.textContent).toContain('Goes under: Custom additions, until you place your custom species in their families.'));
+  expect(screen.queryByRole('group', { name: 'Family' })).toBeNull();
+
+  await fireEvent.input(nameField(), { target: { value: 'Athymodes nana' } });
+  await vi.waitFor(() => expect(status.textContent).toContain('Athymodes is a new genus. Choose its family.'));
+  const families = await screen.findByRole('group', { name: 'Family' });
+  await fireEvent.click(await within(families).findByRole('radio', { name: /Nymphalidae/ }));
+  await vi.waitFor(() => expect(addButton().getAttribute('aria-disabled')).toBe('false'));
+  expect(screen.queryByRole('group', { name: 'Subfamily' })).toBeNull();
+  await fireEvent.click(addButton());
+  expect(addCustomSpecies).toHaveBeenCalledWith({ name: 'Athymodes nana', common: null, familyId: 'A1' });
+});
+
+test('the place refused by the server (place_needed, bad_place) is said in its words, and the name checked again', async () => {
+  addCustomSpecies.mockRejectedValueOnce(new ApiError('bad_place', 'That subfamily is not in Nymphalidae.', 400))
+    .mockRejectedValueOnce(new ApiError('place_needed', 'Choose the family.', 400));
+  render(AddSpeciesDialog, { familyId: 'A2', name: 'Athymodes nana', onAdded: vi.fn(), onClose: vi.fn() });
+  await vi.waitFor(() => expect(addButton().getAttribute('aria-disabled')).toBe('false'));
+  expect(checkCustomName).toHaveBeenCalledTimes(1);
+
+  await fireEvent.click(addButton());
+  expect((await screen.findByRole('alert')).textContent).toBe('That subfamily is not in Nymphalidae.');
+  await vi.waitFor(() => expect(checkCustomName).toHaveBeenCalledTimes(2));
+  expect(addCustomSpecies).toHaveBeenCalledWith({ name: 'Athymodes nana', common: null, familyId: 'A2', subfamilyId: null, tribeId: null });
+  await fireEvent.click(addButton());
+  await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Choose the family.'));
 });
 
 test('the name is checked 250 ms after the last key, and an answer for older text is dropped', async () => {
@@ -87,8 +161,6 @@ test('a blocked name says why and offers to open the species already in the list
   });
   const onClose = vi.fn();
   render(AddSpeciesDialog, { onAdded: vi.fn(), onClose });
-  await screen.findAllByRole('radio');
-  await fireEvent.click(screen.getAllByRole('radio')[0]);
 
   await fireEvent.input(nameField(), { target: { value: 'Euploea core' } });
   expect(await screen.findByText(/already in the list as Euploea coreta/)).toBeTruthy();
@@ -110,7 +182,6 @@ test('a name taken meanwhile is refused on Add with the same message and Open it
     .mockRejectedValueOnce(new ApiError('offline', 'Butterfly Atlas could not reach its service. Close the app and open it again.', 0));
   const onAdded = vi.fn();
   render(AddSpeciesDialog, { name: 'Neptis sankara', onAdded, onClose: vi.fn() });
-  await fireEvent.click((await screen.findAllByRole('radio'))[1]);
   await vi.waitFor(() => expect(addButton().getAttribute('aria-disabled')).toBe('false'));
 
   await fireEvent.click(addButton());
@@ -125,12 +196,11 @@ test('a name taken meanwhile is refused on Add with the same message and Open it
   expect(onAdded).not.toHaveBeenCalled();
 });
 
-test('pre-filled from the picker, it checks the name at once and focus moves to the families', async () => {
+test('pre-filled (from the picker, or "Genus " on a genus page), it checks the name at once and focus stays in the name', async () => {
   render(AddSpeciesDialog, { name: 'Neptis sankara', onAdded: vi.fn(), onClose: vi.fn() });
   expect(nameField().value).toBe('Neptis sankara');
-  const radios = await screen.findAllByRole('radio');
-  await vi.waitFor(() => expect(document.activeElement).toBe(radios[0]));
-  expect(checkCustomName).toHaveBeenCalledWith('Neptis sankara', expect.anything());
+  await vi.waitFor(() => expect(checkCustomName).toHaveBeenCalledWith('Neptis sankara', expect.anything()));
+  expect(document.activeElement).toBe(nameField());
 });
 
 test('while adding, Add and Cancel are aria-disabled and Escape does not close it', async () => {
@@ -139,7 +209,6 @@ test('while adding, Add and Cancel are aria-disabled and Escape does not close i
   const onClose = vi.fn();
   const onAdded = vi.fn();
   render(AddSpeciesDialog, { name: 'Neptis sankara', onAdded, onClose });
-  await fireEvent.click((await screen.findAllByRole('radio'))[0]);
   await vi.waitFor(() => expect(addButton().getAttribute('aria-disabled')).toBe('false'));
 
   await fireEvent.click(addButton());
@@ -156,7 +225,7 @@ test('while adding, Add and Cancel are aria-disabled and Escape does not close i
   expect(onClose).toHaveBeenCalled();
 });
 
-test('rename mode shows the family without a choice, checks with the species’ id and saves a changed name or common name', async () => {
+test('rename mode says where the species goes, checks with the species’ id and saves a changed name or common name', async () => {
   const taxon = detail({ common: 'Broad-banded Sailer' });
   renameCustomSpecies.mockResolvedValue(detail({ name: 'Neptis soma', common: 'Broad-banded Sailer' }));
   const onAdded = vi.fn();
@@ -164,19 +233,31 @@ test('rename mode shows the family without a choice, checks with the species’ 
 
   expect(screen.getByRole('dialog', { name: 'Rename species' })).toBeTruthy();
   expect(screen.queryByRole('radio')).toBeNull();
-  expect(screen.getByText('Nymphalidae')).toBeTruthy();
   expect(getChildren).not.toHaveBeenCalled();
   expect(nameField().value).toBe('Neptis sankara');
   expect(screen.getByRole('textbox', { name: 'Common name (optional)' }).value).toBe('Broad-banded Sailer');
   await vi.waitFor(() => expect(checkCustomName).toHaveBeenCalledWith('Neptis sankara', expect.objectContaining({ id: 'U3' })));
+  await vi.waitFor(() => expect(document.getElementById(nameField().getAttribute('aria-describedby')).textContent).toContain('Goes under: Nymphalidae'));
   const rename = screen.getByRole('button', { name: 'Rename' });
   expect(rename.getAttribute('aria-disabled')).toBe('true');
 
   await fireEvent.input(nameField(), { target: { value: 'Neptis soma' } });
   await vi.waitFor(() => expect(rename.getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(rename);
-  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', 'Neptis soma', 'Broad-banded Sailer');
+  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', { name: 'Neptis soma', common: 'Broad-banded Sailer' });
   await vi.waitFor(() => expect(onAdded).toHaveBeenCalledWith(expect.objectContaining({ name: 'Neptis soma' })));
+});
+
+test('renamed into a new genus, the species is moved: its family is pre-set to its own and the place is sent', async () => {
+  renameCustomSpecies.mockResolvedValue(detail({ name: 'Athymodes sankara' }));
+  render(AddSpeciesDialog, { taxon: detail({ family: 'Lycaenidae', familyId: 'A2' }), onAdded: vi.fn(), onClose: vi.fn() });
+  await fireEvent.input(nameField(), { target: { value: 'Athymodes sankara' } });
+  const families = await screen.findByRole('group', { name: 'Family' });
+  expect((await within(families).findByRole('radio', { name: /Lycaenidae/ })).checked).toBe(true);
+  const rename = screen.getByRole('button', { name: 'Rename' });
+  await vi.waitFor(() => expect(rename.getAttribute('aria-disabled')).toBe('false'));
+  await fireEvent.click(rename);
+  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', { name: 'Athymodes sankara', common: null, familyId: 'A2', subfamilyId: null, tribeId: null });
 });
 
 test('in rename mode a common name alone may change, and emptied it is sent as none', async () => {
@@ -188,7 +269,7 @@ test('in rename mode a common name alone may change, and emptied it is sent as n
   const rename = screen.getByRole('button', { name: 'Rename' });
   await vi.waitFor(() => expect(rename.getAttribute('aria-disabled')).toBe('false'));
   await fireEvent.click(rename);
-  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', 'Neptis sankara', null);
+  expect(renameCustomSpecies).toHaveBeenCalledWith('U3', { name: 'Neptis sankara', common: null });
 });
 
 test('the name’s status region is always rendered, never display: none, so screen readers announce what appears in it', async () => {
@@ -206,11 +287,10 @@ test('Enter before the name has been checked checks it at once, then adds (one c
   addCustomSpecies.mockResolvedValue(detail());
   const onAdded = vi.fn();
   render(AddSpeciesDialog, { onAdded, onClose: vi.fn() });
-  await fireEvent.click((await screen.findAllByRole('radio'))[0]);
 
   await fireEvent.input(nameField(), { target: { value: 'neptis sankara' } });
   await fireEvent.submit(nameField().closest('form'));
-  await vi.waitFor(() => expect(addCustomSpecies).toHaveBeenCalledWith('A1', 'Neptis sankara', null));
+  await vi.waitFor(() => expect(addCustomSpecies).toHaveBeenCalledWith({ name: 'Neptis sankara', common: null }));
   await vi.advanceTimersByTimeAsync(300);
   expect(checkCustomName).toHaveBeenCalledTimes(1);
   await vi.waitFor(() => expect(onAdded).toHaveBeenCalled());
@@ -219,7 +299,6 @@ test('Enter before the name has been checked checks it at once, then adds (one c
 test('Enter before the answer, for a blocked name, shows why and adds nothing', async () => {
   checkCustomName.mockResolvedValue({ ok: false, code: 'in_list', message: 'Neptis hylas is already in the list as Common Sailer.', taxon: { id: 'A88' } });
   render(AddSpeciesDialog, { onAdded: vi.fn(), onClose: vi.fn() });
-  await fireEvent.click((await screen.findAllByRole('radio'))[0]);
   await fireEvent.input(nameField(), { target: { value: 'Neptis hylas' } });
   await fireEvent.submit(nameField().closest('form'));
 
@@ -231,13 +310,12 @@ test('a check that failed leaves Add usable: it checks again, then adds', async 
   checkCustomName.mockRejectedValueOnce(new ApiError('offline', 'Butterfly Atlas could not reach its service. Close the app and open it again.', 0));
   addCustomSpecies.mockResolvedValue(detail());
   render(AddSpeciesDialog, { onAdded: vi.fn(), onClose: vi.fn() });
-  await fireEvent.click((await screen.findAllByRole('radio'))[0]);
   await fireEvent.input(nameField(), { target: { value: 'Neptis sankara' } });
 
   expect((await screen.findByRole('alert')).textContent).toMatch(/could not reach its service/);
   expect(addButton().getAttribute('aria-disabled')).toBe('false');
   await fireEvent.click(addButton());
-  await vi.waitFor(() => expect(addCustomSpecies).toHaveBeenCalledWith('A1', 'Neptis sankara', null));
+  await vi.waitFor(() => expect(addCustomSpecies).toHaveBeenCalledWith({ name: 'Neptis sankara', common: null }));
   expect(checkCustomName).toHaveBeenCalledTimes(2);
 });
 
@@ -251,16 +329,15 @@ test('in rename mode too, a failed check is asked again on Rename', async () => 
   await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Still offline.'));
 
   await fireEvent.submit(nameField().closest('form'));
-  await vi.waitFor(() => expect(renameCustomSpecies).toHaveBeenCalledWith('U3', 'Neptis soma', null));
+  await vi.waitFor(() => expect(renameCustomSpecies).toHaveBeenCalledWith('U3', { name: 'Neptis soma', common: null }));
 });
 
 test('a second submit while adding does nothing, and the fields are read-only until the answer', async () => {
   let finish;
   addCustomSpecies.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const onAdded = vi.fn();
-  render(AddSpeciesDialog, { name: 'Neptis sankara', onAdded, onClose: vi.fn() });
+  render(AddSpeciesDialog, { name: 'Athymodes nana', familyId: 'A2', onAdded, onClose: vi.fn() });
   const radios = await screen.findAllByRole('radio');
-  await fireEvent.click(radios[0]);
   await vi.waitFor(() => expect(addButton().getAttribute('aria-disabled')).toBe('false'));
 
   const form = nameField().closest('form');
@@ -270,9 +347,9 @@ test('a second submit while adding does nothing, and the fields are read-only un
   const common = screen.getByRole('textbox', { name: 'Common name (optional)' });
   expect(nameField().readOnly).toBe(true);
   expect(common.readOnly).toBe(true);
-  expect(radios[1].getAttribute('aria-disabled')).toBe('true');
-  await fireEvent.click(radios[1]);
-  expect(radios[1].checked).toBe(false);
+  expect(radios[0].getAttribute('aria-disabled')).toBe('true');
+  await fireEvent.click(radios[0]);
+  expect(radios[0].checked).toBe(false);
 
   finish(detail());
   await vi.waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
@@ -296,36 +373,6 @@ test('a rename refused for another reason (a file in the way, the species gone) 
   await fireEvent.click(rename);
   await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('No such species.'));
   expect(onAdded).not.toHaveBeenCalled();
-});
-
-test('families that fail to load say why and offer Retry', async () => {
-  getChildren.mockRejectedValueOnce(new ApiError('offline', 'Butterfly Atlas could not reach its service. Close the app and open it again.', 0));
-  render(AddSpeciesDialog, { onAdded: vi.fn(), onClose: vi.fn() });
-  const group = screen.getByRole('group', { name: 'Family' });
-  expect((await within(group).findByRole('alert')).textContent).toMatch(/could not reach its service/);
-
-  // A second failure: Retry stays where it is (focus with it) and says it is busy meanwhile.
-  let fail;
-  getChildren.mockReturnValueOnce(new Promise((resolve, reject) => { fail = reject; }));
-  const retry = within(group).getByRole('button', { name: 'Retry' });
-  retry.focus();
-  await fireEvent.click(retry);
-  expect(retry.textContent).toBe('Retrying…');
-  expect(retry.getAttribute('aria-disabled')).toBe('true');
-  await fireEvent.click(retry);
-  fail(new ApiError('offline', 'Still offline.', 0));
-  await vi.waitFor(() => expect(within(group).getByRole('alert').textContent).toBe('Still offline.'));
-  expect(retry.isConnected).toBe(true);
-  expect(retry.textContent).toBe('Retry');
-  expect(document.activeElement).toBe(retry);
-  expect(getChildren).toHaveBeenCalledTimes(2);
-
-  await fireEvent.click(retry);
-  const radios = await within(group).findAllByRole('radio');
-  expect(radios).toHaveLength(2);
-  await vi.waitFor(() => expect(document.activeElement).toBe(radios[0]));
-  expect(within(group).queryByRole('alert')).toBeNull();
-  expect(getChildren).toHaveBeenCalledTimes(3);
 });
 
 test('the scientific name field says a subspecies may follow', () => {

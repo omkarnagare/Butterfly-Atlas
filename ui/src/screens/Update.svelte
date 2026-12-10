@@ -5,13 +5,14 @@
   import UpdateKinds from '../lib/UpdateKinds.svelte';
   import PausedUpdate from '../lib/PausedUpdate.svelte';
   import UpdateResult from '../lib/UpdateResult.svelte';
+  import PlacementCard from '../lib/PlacementCard.svelte';
   import { ago } from '../lib/dates.js';
   import { LIBRARY_CHANGED, status, updateChanged } from '../lib/status.svelte.js';
   import LoadError from '../lib/LoadError.svelte';
   import { loadProblem } from '../lib/problems.js';
   import { headline, progressWords, speciesLine, updateLine } from '../lib/updates.js';
   import { DONE, PAUSED, PENDING, RUNNING, UNAVAILABLE, WAITING } from '../lib/states.js';
-  import { CUSTOM_SPECIES_MERGED, PAUSED_TAXONOMY_UPDATE, PHOTOS_MOVED, STARTING, TAXONOMY_UPDATED } from '../lib/messages.js';
+  import { CUSTOM_SPECIES_MERGED, CUSTOM_SPECIES_PLACED, PAUSED_TAXONOMY_UPDATE, PHOTOS_MOVED, STARTING, TAXONOMY_UPDATED } from '../lib/messages.js';
 
   /**
    * The taxonomy update (#/update, Phase 5b contract §6, design §4.8). Pending: the headline, the species line, the
@@ -22,6 +23,9 @@
    * the photos left behind). None: up to date, with the library's version, and what the last update did (`last`, kept
    * across restarts); unavailable: its notice. The Update is read again whenever the status's state changes, and after LIBRARY_CHANGED. Later and Apply now
    * are aria-disabled while either is asked; a refusal shows above them.
+   * Placing the custom species in their families (kind `place`, contract §6, §9): while any wait under Custom additions,
+   * the "Place your custom species" card comes first (after Later too); placing has its own words running, paused and
+   * done, and its result lists what moved (lib/UpdateResult).
    */
   let update = $state(null);
   let error = $state('');
@@ -123,6 +127,9 @@
 
   const decide = (match) => (decided = new Set([...decided, `${match.custom.id}|${match.official.id}`]));
   const merging = () => update?.kind === 'match';
+  const placing = () => update?.kind === 'place';
+  // The eyebrow of a running, paused or done update: a merge and placing have no versions to show.
+  const eyebrow = (from, to) => (placing() ? 'Custom species' : `Taxonomy update${merging() || !from ? '' : ` · ${from} → ${to}`}`);
   // The files actually moved (`moved`; an older result without it: `photos`).
   const movedLine = (r) => {
     const n = r.moved ?? r.photos ?? 0;
@@ -150,6 +157,7 @@
 {:else if update === null}
   <p class="muted loading" role="status">Opening…</p>
 {:else}
+  <PlacementCard always />
   <div class="upd">
     {#if update.state === PENDING}
       <!-- a pending update whose summary could not be worked out is still offered, with a plain headline -->
@@ -172,8 +180,8 @@
     {:else if update.state === WAITING || update.state === RUNNING}
       <div class="xh">
         <div>
-          <div class="eyebrow">Taxonomy update{merging() ? '' : ` · ${update.from} → ${update.to}`}</div>
-          <h1 tabindex="-1">{merging() ? 'Merging the custom species' : 'Updating the taxonomy'}</h1>
+          <div class="eyebrow">{eyebrow(update.from, update.to)}</div>
+          <h1 tabindex="-1">{placing() ? 'Placing your custom species' : merging() ? 'Merging the custom species' : 'Updating the taxonomy'}</h1>
           <div class="cn">You can leave this page: the update carries on, and the footer shows how far it has got.</div>
         </div>
       </div>
@@ -193,19 +201,19 @@
     {:else if update.state === PAUSED}
       <div class="xh">
         <div>
-          <div class="eyebrow">Taxonomy update{merging() ? '' : ` · ${update.from} → ${update.to}`}</div>
-          <h1 tabindex="-1">{merging() ? 'The merge is paused' : 'The update is paused'}</h1>
+          <div class="eyebrow">{eyebrow(update.from, update.to)}</div>
+          <h1 tabindex="-1">{placing() ? 'Placing your custom species is paused' : merging() ? 'The merge is paused' : 'The update is paused'}</h1>
           {#if progress?.total}<div class="cn">{progressWords(progress)} so far.</div>{/if}
         </div>
       </div>
       <section class="stop-card" aria-label={PAUSED_TAXONOMY_UPDATE}>
-        <PausedUpdate update={{ state: PAUSED, notice: update.notice }} card label="" />
+        <PausedUpdate update={{ state: PAUSED, kind: update.kind, notice: update.notice }} card label="" />
       </section>
     {:else if update.state === DONE}
       <div class="xh">
         <div>
-          <div class="eyebrow">Taxonomy update{merging() || !shown?.from ? '' : ` · ${shown.from} → ${shown.to}`}</div>
-          <h1 tabindex="-1">{merging() ? CUSTOM_SPECIES_MERGED : TAXONOMY_UPDATED}</h1>
+          <div class="eyebrow">{eyebrow(shown?.from, shown?.to)}</div>
+          <h1 tabindex="-1">{placing() ? CUSTOM_SPECIES_PLACED : merging() ? CUSTOM_SPECIES_MERGED : TAXONOMY_UPDATED}</h1>
           {#if shown}<div class="cn">{movedLine(shown)}</div>{/if}
         </div>
       </div>

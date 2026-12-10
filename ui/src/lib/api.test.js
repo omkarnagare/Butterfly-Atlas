@@ -8,7 +8,7 @@ import {
   addPlace, deletePlace, getMyPlaces, getRecentPlaces, placeItems, placePhotos, renamePlace, searchPlaces, unplaceItems, unplacePhotos,
   filterCount, filterPhotos, filterPlaces, filterSpecies,
   cancelExport, checkExport, clearExports, deleteExport, getExport, getExports, pauseExport, resumeExport, startExport,
-  addCustomSpecies, checkCustomName, deleteCustomSpecies, renameCustomSpecies,
+  addCustomSpecies, checkCustomName, deleteCustomSpecies, renameCustomSpecies, applyPlacement, getPlacement, placementLater,
   applyUpdate, declineCustomMatch, getCustomMatches, getSplit, getSplits, getUpdate, mergeCustomMatch, retryUpdate, sortSplit, updateLater,
   dismissPlaceUpdate, getPlaceUpdate, retrySetup, getSession, resetSessionLost, checkHeic, dismissRescanLeft, openWindow,
   cancelBackup, checkBackup, clearBackups, deleteBackup, getBackup, getBackups, pauseBackup, resumeBackup, setBackupPreference, startBackup,
@@ -430,8 +430,10 @@ test('the custom species calls go to the 5a routes', async () => {
   }));
   vi.stubGlobal('fetch', fetchMock);
 
-  await expect(addCustomSpecies('A1', 'Neptis sankara', null)).resolves.toEqual(sankara);
-  await expect(renameCustomSpecies('U3', 'Neptis soma', 'Broad-banded Sailer')).resolves.toEqual(sankara);
+  await expect(addCustomSpecies({ familyId: 'A1', name: 'Neptis sankara', common: null })).resolves.toEqual(sankara);
+  await expect(renameCustomSpecies('U3', { name: 'Neptis soma', common: 'Broad-banded Sailer' })).resolves.toEqual(sankara);
+  await addCustomSpecies({ name: 'Athymodes nana', common: null, familyId: 'A1', subfamilyId: 'A40', tribeId: null });
+  await renameCustomSpecies('U3', { name: 'Athymodes nana', common: null, familyId: 'A1', subfamilyId: 'A40', tribeId: 'A41' });
   await expect(deleteCustomSpecies('U3')).resolves.toBeNull();
   await expect(checkCustomName('neptis  sankara')).resolves.toEqual({ ok: true, name: 'Neptis sankara' });
   await checkCustomName('Neptis soma', { id: 'U3' });
@@ -439,9 +441,29 @@ test('the custom species calls go to the 5a routes', async () => {
   expect(fetchMock.mock.calls.map(([url, init]) => [init.method, url.replace('./api/', ''), init.body ?? null])).toEqual([
     ['POST', 'custom-species', '{"familyId":"A1","name":"Neptis sankara","common":null}'],
     ['PATCH', 'custom-species/U3', '{"name":"Neptis soma","common":"Broad-banded Sailer"}'],
+    ['POST', 'custom-species', '{"name":"Athymodes nana","common":null,"familyId":"A1","subfamilyId":"A40","tribeId":null}'],
+    ['PATCH', 'custom-species/U3', '{"name":"Athymodes nana","common":null,"familyId":"A1","subfamilyId":"A40","tribeId":"A41"}'],
     ['DELETE', 'custom-species/U3', null],
     ['GET', 'custom-species/check?name=neptis%20%20sankara', null],
     ['GET', 'custom-species/check?name=Neptis%20soma&id=U3', null],
+  ]);
+});
+
+test('the placement calls go to the placement routes', async () => {
+  const pending = { state: 'pending', later: false, species: 5, photos: 40, newGenera: [] };
+  const fetchMock = vi.fn(async (url, init) => (url.endsWith('later')
+    ? { ok: true, status: 204, json: async () => null }
+    : { ok: true, status: init.method === 'POST' ? 202 : 200, json: async () => (init.method === 'POST' ? { state: 'running', kind: 'place' } : pending) }));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(getPlacement()).resolves.toEqual(pending);
+  await expect(applyPlacement([{ genus: 'Athymodes', familyId: 'A3', subfamilyId: 'A40', tribeId: null }])).resolves.toEqual({ state: 'running', kind: 'place' });
+  await expect(placementLater()).resolves.toBeNull();
+
+  expect(fetchMock.mock.calls.map(([url, init]) => [init.method, url.replace('./api/', ''), init.body ?? null])).toEqual([
+    ['GET', 'placement', null],
+    ['POST', 'placement/apply', '{"genera":[{"genus":"Athymodes","familyId":"A3","subfamilyId":"A40","tribeId":null}]}'],
+    ['POST', 'placement/later', '{}'],
   ]);
 });
 
@@ -460,7 +482,7 @@ test('a refusal naming a species carries it, so the dialog can offer to open it'
     json: async () => ({ error: { code: 'in_list', message: 'Neptis hylas is already in the list as Common Sailer.',
       taxon: { id: 'A88', name: 'Neptis hylas', common: 'Common Sailer' } } }),
   })));
-  const error = await addCustomSpecies('A1', 'Neptis hylas', null).catch((e) => e);
+  const error = await addCustomSpecies({ familyId: 'A1', name: 'Neptis hylas', common: null }).catch((e) => e);
   expect(error).toBeInstanceOf(ApiError);
   expect(error).toMatchObject({ code: 'in_list', status: 409, message: 'Neptis hylas is already in the list as Common Sailer.' });
   expect(error.taxon).toEqual({ id: 'A88', name: 'Neptis hylas', common: 'Common Sailer' });

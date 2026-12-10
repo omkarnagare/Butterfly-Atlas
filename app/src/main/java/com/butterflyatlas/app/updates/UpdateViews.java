@@ -2,6 +2,7 @@ package com.butterflyatlas.app.updates;
 
 import com.butterflyatlas.app.photos.Photo;
 import com.butterflyatlas.app.taxa.TaxonViews.Count;
+import com.butterflyatlas.app.taxa.TaxonViews.Crumb;
 
 import java.util.List;
 
@@ -17,8 +18,8 @@ public final class UpdateViews {
 
     /**
      * The taxonomy update as the update screen shows it: {@code state} none, unavailable, pending, waiting, running,
-     * paused or done; {@code kind} bundle or match (null unless running, paused or done); {@code later}: Later was chosen
-     * in this run; {@code summary} while pending ({@code summaryProblem} instead when the dry run could not be worked
+     * paused or done; {@code kind} bundle, match or place (null unless running, paused or done); {@code later}: Later
+     * was chosen in this run; {@code summary} while pending ({@code summaryProblem} instead when the dry run could not be worked
      * out: the update can still be applied); {@code progress} while waiting, running or paused; {@code notice} while
      * paused or unavailable; {@code result} once done in this run ({@code resultProblem} instead when it could not be
      * read: the update is done all the same); {@code last} the most recent finished update's or merge's result, in every
@@ -62,10 +63,56 @@ public final class UpdateViews {
      * because they hold other files; emptied folders that could not be removed; photos left behind (gone from their old
      * and new folder); splits and matches; plain one-line notes of what it did ("Photos still to sort on Danaus
      * chrysippus moved to Danaus genutia with the merge."; [] when none); when it finished. Kept in {@code change_log}.
+     * For custom species (custom species in their families, contract §7; each [] when none): {@code placed}, what a
+     * placement did (null otherwise); {@code genusGone}, genera no longer in the list that still hold custom species;
+     * {@code foldedIn}, custom genera folded into an official genus of the same name and family; {@code genusClash},
+     * custom genera kept apart from an official genus of the same name in another family; {@code subspeciesToRename},
+     * custom subspecies whose species was renamed or moved, with the name suggested.
      */
     public record Result(String from, String to, int photos, int moved, List<String> keptFolders, List<String> notRemoved,
                          List<LeftBehind> leftBehind, List<SplitBrief> splits, List<SplitMerged> splitsMerged,
-                         List<Match> matches, List<String> notes, String finishedAt) {
+                         List<Match> matches, List<String> notes, String finishedAt, Placed placed, List<GenusGone> genusGone,
+                         List<FoldedIn> foldedIn, List<GenusClash> genusClash, List<SubspeciesToRename> subspeciesToRename) {
+    }
+
+    /** What a placement did: the species placed in their genera, and the new genera made, with where each went. */
+    public record Placed(int species, List<NewGenusPlaced> newGenera) {
+    }
+
+    /** A custom genus made by a placement and the path above it (family → subfamily [→ tribe]). */
+    public record NewGenusPlaced(Ref genus, List<Crumb> under) {
+    }
+
+    /** A genus no longer in the list that still holds custom species (shown while it does; each can be renamed). */
+    public record GenusGone(Ref genus, List<Ref> species) {
+    }
+
+    /** A custom genus folded into the official genus of the same name and family an update added; its species moved. */
+    public record FoldedIn(Ref genus, Ref into, List<Ref> species) {
+    }
+
+    /** A custom genus kept apart from the official genus of its name an update added in another family. */
+    public record GenusClash(Ref genus, Ref official, String family) {
+    }
+
+    /** A custom subspecies whose species an update renamed or moved: the species now, and the name suggested. */
+    public record SubspeciesToRename(Ref custom, Ref species, String suggested) {
+    }
+
+    /**
+     * The one-time placement of custom species ({@code GET /api/placement}): {@code state} none, pending, waiting,
+     * running, paused or done (those of a {@code place} update); {@code later}: Later was chosen in this run; while
+     * pending, the species and live photos to place and the new genera that need a place.
+     */
+    public record PlacementView(String state, boolean later, int species, int photos, List<NewGenus> newGenera) {
+    }
+
+    /** A genus no custom species' name finds: its family (null when gone from the list) and the species named so. */
+    public record NewGenus(String genus, Ref family, List<Ref> species) {
+    }
+
+    /** {@code /api/status}'s {@code placement}, from memory. */
+    public record PlacementStatus(boolean pending, boolean later, int species) {
     }
 
     /** A split species merged away by a later step: its photos still to sort moved to {@code into} with the merge. */

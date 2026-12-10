@@ -11,8 +11,11 @@ import com.butterflyatlas.app.imports.Imports;
 import com.butterflyatlas.app.library.Library;
 import com.butterflyatlas.app.library.LibraryDrive;
 import com.butterflyatlas.app.photos.SpeciesFiles;
+import com.butterflyatlas.app.taxa.Placement;
 import com.butterflyatlas.app.taxonomy.TaxonomyBundles;
 import com.butterflyatlas.app.updates.UpdateViews.Notice;
+import com.butterflyatlas.app.updates.UpdateViews.PlacementStatus;
+import com.butterflyatlas.app.updates.UpdateViews.PlacementView;
 import com.butterflyatlas.app.updates.UpdateViews.Progress;
 import com.butterflyatlas.app.updates.UpdateViews.Result;
 import com.butterflyatlas.app.updates.UpdateViews.Status;
@@ -32,6 +35,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -102,7 +106,7 @@ public final class Updates implements AutoCloseable {
             this.kind = row.kind();
             this.from = row.from();
             this.to = row.to();
-            this.steps = row.match() ? List.of(row.step()) : steps;
+            this.steps = row.match() || row.place() ? List.of(row.step()) : steps;
             take(row);
         }
 
@@ -162,6 +166,10 @@ public final class Updates implements AutoCloseable {
     /** {@code /api/status}'s counts, recounted by the writes that can change them ({@link #recount}). */
     private volatile int splitsToSort;
     private volatile int customMatches;
+    /** Custom species still under Custom additions (an unplaced library), for {@code /api/status}'s placement. */
+    private volatile int unplaced;
+    /** Later on the placement: its screen does not open by itself again in this run (memory only). */
+    private volatile boolean placeLater;
 
     /**
      * An update waits while an import is filing, an export is copying, a backup is copying, or a backup of Everything is
@@ -319,9 +327,10 @@ public final class Updates implements AutoCloseable {
      */
     public void recount() {
         try {
-            int[] counts = db().read(c -> new int[] {Splits.count(c), CustomMatches.count(c)});
+            int[] counts = db().read(c -> new int[] {Splits.count(c), CustomMatches.count(c), Placement.unplacedCount(c)});
             splitsToSort = counts[0];
             customMatches = counts[1];
+            unplaced = counts[2];
         } catch (RuntimeException e) {
             LOG.warn("Could not count the splits to sort and the custom matches", e);
         }
@@ -536,6 +545,101 @@ public final class Updates implements AutoCloseable {
                 return view(current);
             }
         }
+    }
+
+    /** One new genus' place, as the placement screen chose it (contract §6). */
+    public record GenusPlace(String genus, String familyId, String subfamilyId, String tribeId) {
+    }
+
+    /**
+     * The placement screen's answer ({@code GET /api/placement}): a {@code place} update in hand is answered with its
+     * state; otherwise pending while a custom species is under Custom additions (with the species, live photos and new
+     * genera to place), else none.
+     */
+    public PlacementView placement() {
+        synchronized (lock) {
+            if (current != null && UpdateStore.PLACE.equals(current.kind)) {
+                return new PlacementView(current.state, placeLater, 0, 0, List.of());
+            }
+        }
+        return db().read(c -> {
+            List<Placing.Unplaced> unplacedNow = Placing.unplaced(c);
+            if (unplacedNow.isEmpty()) {
+                return new PlacementView(NONE, placeLater, 0, 0, List.of());
+            }
+            return new PlacementView(PENDING, placeLater, unplacedNow.size(), Placing.photos(c), Placing.newGenera(c, unplacedNow));
+        });
+    }
+
+    /** {@code /api/status}'s {@code placement}, from memory. */
+    public PlacementStatus placementStatus() {
+        int species = unplaced;
+        return new PlacementStatus(species > 0, placeLater, species);
+    }
+
+    /** Later on the placement: its screen does not open by itself again in this run (remembered in memory only). */
+    public void placeLater() {
+        placeLater = true;
+    }
+
+    /**
+     * Places the custom species in their genera, as a {@code place} update (plan, moves, switch-over, the same waits,
+     * pause and Retry): 202 with the update. Every new genus must be given a place (400 {@code place_needed} naming the
+     * first missing; {@code invalid} or {@code bad_place} for a place that does not fit); 409 {@code busy} while another
+     * update runs, waits or is paused; 409 {@code nothing_to_place} when no custom species is under Custom additions.
+     * The new genera are made with the update, in one write.
+     */
+    public Update place(List<GenusPlace> genera) {
+        synchronized (starting) {
+            Library lib = library.get();
+            synchronized (lock) {
+                if (current != null && !UpdateStore.DONE.equals(current.state)) {
+                    throw busy();
+                }
+            }
+            lib.gate().check();
+            Instant now = clock.instant();
+            List<GenusPlace> given = genera == null ? List.of() : genera;
+            UpdateStore.Row row = closed("Apply", () -> lib.database().write(c -> {
+                List<Placing.Unplaced> unplacedNow = Placing.unplaced(c);
+                if (unplacedNow.isEmpty()) {
+                    throw new AtlasException(AtlasException.Kind.CONFLICT, ErrorCodes.NOTHING_TO_PLACE,
+                            "Your custom species are already in their genera.");
+                }
+                Map<String, Placement.Parent> parents = new LinkedHashMap<>();
+                for (UpdateViews.NewGenus genus : Placing.newGenera(c, unplacedNow)) {
+                    GenusPlace choice = given.stream().filter(g -> g != null && genus.genus().equals(g.genus())).findFirst()
+                            .orElseThrow(() -> Placement.placeNeeded("Choose the family for the new genus " + genus.genus()
+                                    + "."));
+                    parents.put(genus.genus(), Placement.parentForNew(c, genus.genus(), choice.familyId(),
+                            choice.subfamilyId(), choice.tribeId()));
+                }
+                if (UpdateStore.unfinished(c).isPresent()) {
+                    throw busy();
+                }
+                String version = PendingUpdate.libraryVersion(c);
+                long id = UpdateStore.create(c, UpdateStore.PLACE, version, version, version, null, null, now);
+                long last = Placement.lastNumber(c);
+                List<String> ids = new ArrayList<>();
+                for (Map.Entry<String, Placement.Parent> entry : parents.entrySet()) {
+                    String genusId = "U" + ++last;
+                    Placement.addGenus(c, genusId, entry.getKey(), entry.getValue(), now);
+                    ids.add(genusId);
+                }
+                ChangeLog.record(c, now, Placing.GENERA, ChangeLog.payload("update", id, "genera", ids));
+                return UpdateStore.get(c, id);
+            }));
+            synchronized (lock) {
+                current = new Current(row, List.of());
+                start(row.id(), false);
+                return view(current);
+            }
+        }
+    }
+
+    /** 409 {@code busy}: "Finish the taxonomy update first." */
+    private static AtlasException busy() {
+        return new AtlasException(AtlasException.Kind.CONFLICT, ErrorCodes.BUSY, "Finish the taxonomy update first.");
     }
 
     /** The open custom-species matches (contract §5 Match), by the custom species' name. */
@@ -873,6 +977,7 @@ public final class Updates implements AutoCloseable {
         UpdatePlanner.Plan plan = db.write(c -> {
             int seq = UpdateStore.nextSeq(c, row.id(), row.step());
             UpdatePlanner.Plan p = row.match() ? MatchMerge.plan(c, data, row, seq)
+                    : row.place() ? Placing.plan(c, data, row, seq)
                     : UpdatePlanner.plan(c, data, row.id(), shipped(row.step()).bundle(), seq);
             if (p.conflict() != null) {
                 UpdateStore.pause(c, row.id(), UpdateMoves.TARGET_EXISTS, p.conflict().message());
@@ -918,6 +1023,23 @@ public final class Updates implements AutoCloseable {
             took(db, row.id());
             return;
         }
+        if (row.place()) {
+            Instant now = clock.instant();
+            db.write(c -> {
+                Placing.Switched placed = Placing.switchOver(c, row, now);
+                Folders.Removed folders = Folders.removeEmpty(data, placed.oldFolders(), livePaths(c));
+                UpdateStore.done(c, row.id(), now);
+                Map<String, Object> result = Results.payload(Map.of(), row, Results.moved(c, row.id()),
+                        Results.moved(c, row.id()), folders, Results.leftBehind(c, row.id()), List.of(), List.of(),
+                        CustomMatches.open(c));
+                result.put("placed", Placing.placed(c, row.id(), placed.species()));
+                result.put("genusGone", CustomGenera.genusGone(c));
+                ChangeLog.record(c, now, Placing.LOGGED, result);
+                return null;
+            });
+            took(db, row.id());
+            return;
+        }
         TaxonomyBundles.Shipped shipped = shipped(row.step());
         List<String> steps = chain(row.from(), row.to());
         int at = steps.indexOf(row.step());
@@ -937,9 +1059,11 @@ public final class Updates implements AutoCloseable {
                 UpdateStore.done(c, row.id(), now);
                 List<UpdateViews.SplitBrief> splits = Splits.briefs(c).stream()
                         .filter(b -> b.version().compareTo(row.from()) > 0 && b.version().compareTo(row.to()) <= 0).toList();
-                ChangeLog.record(c, now, SwitchOver.DONE, Results.payload(Map.of(), row, Results.photos(c, row),
-                        Results.moved(c, row.id()), Results.stepFolders(c, row.id()), Results.leftBehind(c, row.id()), splits,
-                        Results.splitsMerged(c, row.id()), CustomMatches.open(c)));
+                Map<String, Object> result = Results.payload(Map.of(), row, Results.photos(c, row), Results.moved(c, row.id()),
+                        Results.stepFolders(c, row.id()), Results.leftBehind(c, row.id()), splits,
+                        Results.splitsMerged(c, row.id()), CustomMatches.open(c));
+                result.putAll(CustomGenera.fields(c, row.id()));
+                ChangeLog.record(c, now, SwitchOver.DONE, result);
             }
             return null;
         });

@@ -122,7 +122,7 @@ class UpdatesGateTest {
         add("A6");
         Photo deleted = add("A5");
         services.photos().delete(List.of(deleted.id()));
-        services.custom().add("A1", "Neptis sankara", null);
+        services.custom().add("A1", "Danaus sankara", null);
         long importId = importOfTwo("Butterflies 2024");
         services.imports().assign(importId, items(importId), "A5");
         AtomicInteger calls = new AtomicInteger();
@@ -143,8 +143,8 @@ class UpdatesGateTest {
         refusedPaused(() -> services.photos().delete(List.of(genutia.id())));
         refusedPaused(() -> services.photos().restore(List.of(deleted.id())));
         refusedPaused(() -> services.photos().purge(List.of()));
-        refusedPaused(() -> services.custom().add("A1", "Neptis soma", null));
-        refusedPaused(() -> services.custom().rename("U1", "Neptis soma", null));
+        refusedPaused(() -> services.custom().add("A1", "Danaus soma", null));
+        refusedPaused(() -> services.custom().rename("U1", "Danaus soma", null));
         refusedPaused(() -> services.custom().delete("U1"));
         refusedPaused(() -> services.exports().start(new Exports.Request("", "photos", home.resolve("Backup").toString(), null,
                 false, "none")));
@@ -163,7 +163,7 @@ class UpdatesGateTest {
         assertThat(updates.awaitIdle(WAIT)).isTrue();
         assertThat(updates.update().state()).isEqualTo("done");
         assertThat(add("A5").taxonId()).as("open again").isEqualTo("A5");
-        assertThat(services.custom().rename("U1", "Neptis soma", null).name()).isEqualTo("Neptis soma");
+        assertThat(services.custom().rename("U1", "Danaus soma", null).name()).isEqualTo("Danaus soma");
     }
 
     @Test
