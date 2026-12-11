@@ -20,12 +20,12 @@ import com.butterflyatlas.app.window.SessionKeys;
 import com.butterflyatlas.app.window.StartupFailure;
 import com.butterflyatlas.app.window.WindowLauncher;
 import com.butterflyatlas.app.desktop.BrowserWindows;
+import com.butterflyatlas.app.desktop.DefaultBrowser;
 import com.butterflyatlas.app.desktop.DesktopIntegration;
 import com.butterflyatlas.app.desktop.DesktopIntegrations;
 import com.butterflyatlas.app.desktop.IconClicks;
 import com.butterflyatlas.app.desktop.NoDesktop;
 
-import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -652,15 +652,6 @@ final class AppStart {
 
     /** The default browser opens the address; false when this computer has none to open (or it failed). */
     static boolean browse(URI uri) {
-        if (GraphicsEnvironment.isHeadless() || !Desktop.isDesktopSupported()
-                || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-            return false;
-        }
-        try {
-            Desktop.getDesktop().browse(uri);
-            return true;
-        } catch (IOException | RuntimeException e) {
-            return false;
-        }
+        return DefaultBrowser.browse(uri);
     }
 }
