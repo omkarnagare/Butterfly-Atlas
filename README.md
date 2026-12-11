@@ -8,7 +8,8 @@ Linux and macOS (the macOS installer is for Apple Silicon Macs only; see Require
 ## Privacy
 
 Butterfly Atlas makes no network connections and sends nothing anywhere. It runs entirely on your device: its window
-talks only to the app itself on this device, and your photos, their locations and your library never leave it.
+talks only to the app itself on this device, and your photos, their locations and your library never leave it. The links in
+Settings → Meet the developer open in your own default browser, outside the app; the app itself fetches nothing.
 
 ## What it does today
 
