@@ -18,6 +18,7 @@ import com.butterflyatlas.app.library.LibraryChange;
 import com.butterflyatlas.app.library.LibraryDrive;
 import com.butterflyatlas.app.library.LibraryHolder;
 import com.butterflyatlas.app.library.SetupService;
+import com.butterflyatlas.app.links.DeveloperLinks;
 import com.butterflyatlas.app.photos.ConsumerRunner;
 import com.butterflyatlas.app.photos.PhotoConsumer;
 import com.butterflyatlas.app.photos.PhotoIngest;
@@ -192,7 +193,15 @@ public final class TestServices {
         return new AtlasServices(s.setup(), s.taxa(), s.searchWords(), s.search(), s.photos(), s.photoQueries(), s.tags(),
                 s.thumbnails(), s.rescan(), s.processing(), s.folders(), s.imports(), s.placeSearch(), s.places(),
                 s.photoPlaces(), s.filters(), s.exports(), s.custom(), s.updates(), s.splits(), s.drive(), s.placeNotes(),
-                s.backups(), s.heic(), change, null, s.sharp());
+                s.backups(), s.heic(), change, null, s.sharp(), s.links());
+    }
+
+    /** The same services with {@code links} opening Meet the developer's links (so no real browser opens). */
+    public static AtlasServices withLinks(AtlasServices s, DeveloperLinks links) {
+        return new AtlasServices(s.setup(), s.taxa(), s.searchWords(), s.search(), s.photos(), s.photoQueries(), s.tags(),
+                s.thumbnails(), s.rescan(), s.processing(), s.folders(), s.imports(), s.placeSearch(), s.places(),
+                s.photoPlaces(), s.filters(), s.exports(), s.custom(), s.updates(), s.splits(), s.drive(), s.placeNotes(),
+                s.backups(), s.heic(), s.change(), s.sync(), s.sharp(), links);
     }
 
     /**
