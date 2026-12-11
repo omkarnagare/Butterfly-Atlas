@@ -15,6 +15,7 @@ vi.mock('../lib/api.js', () => ({
   getStatus: vi.fn(), getSession: vi.fn(), getBackup: vi.fn(), deleteBackup: vi.fn(), clearBackups: vi.fn(), pauseBackup: vi.fn(),
   resumeBackup: vi.fn(), cancelBackup: vi.fn(), checkHeic: vi.fn(), getAppearance: vi.fn(), setAppearance: vi.fn(),
   getLibraryChange: vi.fn(), inspectChange: vi.fn(), inspectFolder: vi.fn(), moveLibrary: vi.fn(), switchLibrary: vi.fn(), deleteOldCopy: vi.fn(),
+  openLink: vi.fn(),
 }));
 
 const backups = (over = {}) => ({
@@ -160,6 +161,18 @@ test('About says when the details cannot be read, with Try again; a drive that c
   await fireEvent.click(within(about).getByRole('button', { name: 'Try again' }));
   await vi.waitFor(() => expect(about.textContent).toContain('This drive cannot prevent a second copy from opening this library. Open only one.'));
   expect(about.textContent).toContain('0.1.0');
+});
+
+test('Meet the developer comes just above About, the last section, and shows even when About cannot be read', async () => {
+  getSession.mockRejectedValue(new Error('down'));
+  render(Settings);
+  const about = await screen.findByRole('region', { name: 'About' });
+  await vi.waitFor(() => expect(within(about).getByRole('alert')).toBeTruthy());
+  const sections = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby') && document.getElementById(r.getAttribute('aria-labelledby')).textContent);
+  expect(sections.slice(-2)).toEqual(['Meet the developer', 'About']);
+  const developer = screen.getByRole('region', { name: 'Meet the developer' });
+  expect(within(developer).getByText('Omkar Nagare')).toBeTruthy();
+  expect(within(developer).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['GitHub', 'LinkedIn', 'Instagram', 'Facebook']);
 });
 
 /* ---------- Phase 7b: HEIC photos in About ---------- */

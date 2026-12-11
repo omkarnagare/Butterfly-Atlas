@@ -390,6 +390,12 @@ export const getAppearance = () => request('appearance');
 /** Saves Match device, Light or Dark: `{ theme }` as saved (400 `invalid`, 409 `not_set_up`, 500 `save_failed` with the reason). */
 export const setAppearance = (theme) => request('appearance', { method: 'PUT', body: { theme } });
 
+/**
+ * Settings → Meet the developer: opens a site ('github', 'linkedin', 'instagram' or 'facebook') in the device's default
+ * browser; `{ opened, address }`, the address to copy when it could not be opened.
+ */
+export const openLink = (site) => request('links/open', { method: 'POST', body: { site } });
+
 /* ---------- the filter (Phase 4a) ---------- */
 
 // `query` is the filter as lib/filter.js prints it (contract §1), '' for no filter.

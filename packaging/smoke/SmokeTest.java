@@ -369,6 +369,11 @@ public final class SmokeTest {
                     + "; its export needs the tick");
             heic();
 
+            step("the developer's links refuse a name they don't know (a known one would open a browser)");
+            Resp unknown = http.call("POST /api/links/open", "/api/links/open", "{\"site\":\"smoke\"}", 400);
+            expect("unknown_link".equals(Json.parse(unknown.text()).str("error.code")),
+                    "an unknown link was not refused: " + unknown.text());
+
             step("the status route answers");
             http.call("GET /api/status", "/api/status", null, 200);
 

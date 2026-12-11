@@ -14,10 +14,12 @@
   import { DEVICE, chooseTheme, theme } from '../lib/theme.svelte.js';
   import { APPEARANCE, APPEARANCE_NOTE, DARK, LIGHT, MATCH_DEVICE } from '../lib/messages.js';
   import LibraryFolder from '../lib/LibraryFolder.svelte';
+  import MeetTheDeveloper from '../lib/MeetTheDeveloper.svelte';
 
   /**
    * Settings (#/settings, Phase 6 contract §3–§4): the Backup section, Recently deleted, Library folder
-   * (lib/LibraryFolder.svelte, change-library-folder design §2), Appearance and About.
+   * (lib/LibraryFolder.svelte, change-library-folder design §2), Appearance, Meet the developer (lib/MeetTheDeveloper.svelte,
+   * meet-the-developer design M1) and About.
    * Recently deleted (2026-11-14 design §1): always shown, with how many photos are in it (the status's `deletedCount`,
    * followed as it changes) and Open Recently deleted, or "Nothing deleted in the last 30 days.".
    * Backup: the three reminder choices (Remind me / Remind me less often / No backup needed), saved at once
@@ -209,6 +211,8 @@
   <p class="set-note muted" id="{uid}-theme-note">{APPEARANCE_NOTE}</p>
   {#if themeError}<p class="problem" role="alert">{themeError}</p>{/if}
 </section>
+
+<MeetTheDeveloper />
 
 <section class="sec set" aria-labelledby="{uid}-about">
   <div class="sec-h"><h2 id="{uid}-about">About</h2></div>

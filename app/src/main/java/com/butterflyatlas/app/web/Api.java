@@ -75,6 +75,7 @@ public final class Api {
         new UpdateRoutes(services.updates(), services.splits()).register(app);
         new PlaceUpdateRoutes(services.placeNotes()).register(app);
         new HeicRoutes(services.heic()).register(app);
+        new LinkRoutes(services.links()).register(app);
         new LibraryChangeRoutes(services.change(), services.setup()).register(app);
         new SyncRoutes(services.sync()).register(app);
         StatusRoutes status = new StatusRoutes(services.rescan(), services.thumbnails(), services.photos(),
