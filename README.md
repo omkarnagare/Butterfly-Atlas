@@ -5,6 +5,10 @@ Tribe → Genus → Species). Everything stays on your device: the app never goe
 (Edge or Chrome in app mode, or a browser tab when neither is installed) and ships as an installer for Windows,
 Linux and macOS (the macOS installer is for Apple Silicon Macs only; see Requirements).
 
+**Download:** get the installer for your computer from the
+[latest release](https://github.com/omkarnagare/Butterfly-Atlas/releases/latest), then follow
+[Installing and the first-launch warnings](#installing-and-the-first-launch-warnings).
+
 ## Privacy
 
 Butterfly Atlas makes no network connections and sends nothing anywhere. It runs entirely on your device: its window
@@ -450,26 +454,35 @@ version=1.0.0`); the version must equal the one in the root `pom.xml`. Each syst
 all installers (the macOS one labelled "Apple Silicon only, unsigned, expect a Gatekeeper warning"); you publish it by hand. GitHub's
 runners are free for a public repository.
 
+- **"workflow release.yml not found on the default branch":** GitHub has not registered the workflow (this happened before
+  the first release). Merge a commit that changes `release.yml`, even only a comment, into `master`; `gh workflow list`
+  then shows Release and it can be started.
+- **The release run is the first real packaging test.** The Build check on pull requests builds and tests the app but does
+  not package it, so a problem in the packaging steps on Windows or Linux shows up only here (before 1.0.0 the Linux
+  image check looked in the wrong folder). A failed packaging job means no draft release: fix the code in a pull request,
+  merge it, and start a new run (re-running the failed job would build the old commit again).
+
 ### Where the files appear on GitHub
 
 Open the repository on GitHub, then:
 
 - **The installers, as a draft release:** **Releases** (right-hand side of the repository's front page) → the draft
-  **"Butterfly Atlas 1.0.0"** (tag `v1.0.0`). It lists the `.exe`, `.deb`, `.rpm` and `.dmg` as downloadable files. Nothing
+  **"Butterfly Atlas *version*"** (tag `v`*version*, for example `v1.0.0`). It lists the `.exe`, `.deb`, `.rpm` and `.dmg` as downloadable files. Nothing
   is public until you open the draft, check it and press **Publish release**: a draft is seen only by people who can
   write to the repository. A release never expires.
 - **The same installers as workflow artifacts:** **Actions** → **Release** → click the run → scroll to the **Artifacts**
   section at the bottom of the run's summary page: `installers-windows`, `installers-linux` and `installers-macos` (zip files).
   They are deleted after **30 days**. In a public repository anyone signed in to GitHub can download them.
 - Artifacts count against your repository's Actions storage (500 MB on GitHub's Free plan; the macOS installer alone is
-  about 66 MB), so delete old runs' artifacts (Actions → the run → the trash icon next to an artifact) if GitHub says
+  about 74 MB), so delete old runs' artifacts (Actions → the run → the trash icon next to an artifact) if GitHub says
   storage is full. The draft release keeps its own copy of the installers, so this is safe.
 
 Command line (needs `gh` logged in): `gh run list --workflow release.yml` shows the runs; `gh run download <run-id> -D <folder>`
 downloads all of a run's artifacts.
 
-**Release checklist (copy this when you make a release):** version raised in the root `pom.xml` and the workflow input · run
-green · installers checked on a clean machine · draft release published.
+**Release checklist (copy this when you make a release):** version raised in the root `pom.xml` and the workflow input · local
+`./mvnw -B -ntp clean verify` green on the commit being released · run green · installers checked on a clean machine · draft
+release published.
 
 ## Licence
 
