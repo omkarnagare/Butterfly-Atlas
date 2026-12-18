@@ -5,9 +5,19 @@ Tribe → Genus → Species). Everything stays on your device: the app never goe
 (Edge or Chrome in app mode, or a browser tab when neither is installed) and ships as an installer for Windows,
 Linux and macOS (the macOS installer is for Apple Silicon Macs only; see Requirements).
 
-**Download:** get the installer for your computer from the
-[latest release](https://github.com/omkarnagare/Butterfly-Atlas/releases/latest), then follow
+**Download (version 1.0.0):** click the installer for your computer, then follow
 [Installing and the first-launch warnings](#installing-and-the-first-launch-warnings).
+
+- **Windows** (64-bit, early):
+  [Butterfly_Atlas-1.0.0-windows-x64.exe](https://github.com/omkarnagare/Butterfly-Atlas/releases/download/v1.0.0/Butterfly_Atlas-1.0.0-windows-x64.exe)
+- **Mac** with Apple Silicon (M1 or later):
+  [Butterfly_Atlas-1.0.0-macos-arm64.dmg](https://github.com/omkarnagare/Butterfly-Atlas/releases/download/v1.0.0/Butterfly_Atlas-1.0.0-macos-arm64.dmg)
+- **Linux**, Ubuntu 22.04+, Debian 12+, Mint (early):
+  [Butterfly_Atlas-1.0.0-linux-x64.deb](https://github.com/omkarnagare/Butterfly-Atlas/releases/download/v1.0.0/Butterfly_Atlas-1.0.0-linux-x64.deb)
+- **Linux**, Fedora 36+, openSUSE (early):
+  [Butterfly_Atlas-1.0.0-linux-x64.rpm](https://github.com/omkarnagare/Butterfly-Atlas/releases/download/v1.0.0/Butterfly_Atlas-1.0.0-linux-x64.rpm)
+
+All versions and their notes are on the [Releases page](https://github.com/omkarnagare/Butterfly-Atlas/releases).
 
 ## Privacy
 
@@ -482,7 +492,7 @@ downloads all of a run's artifacts.
 
 **Release checklist (copy this when you make a release):** version raised in the root `pom.xml` and the workflow input · local
 `./mvnw -B -ntp clean verify` green on the commit being released · run green · installers checked on a clean machine · draft
-release published.
+release published · the four links under **Download** at the top of this README point at the new version.
 
 ## Licence
 
