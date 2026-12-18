@@ -4,6 +4,8 @@ name: Release
 # `gh workflow run release.yml --ref <branch-or-tag> -f version=1.0.0`). It builds the installers on Windows, Linux and
 # macOS and ends with a DRAFT GitHub Release holding the installers. You publish the draft by hand. Nothing here runs on
 # push or pull request: a release is always the owner's decision.
+# If `gh workflow run` answers "workflow release.yml not found on the default branch", GitHub has not registered this
+# file: merging a commit that changes it (even only a comment) into the default branch registers it.
 on:
   workflow_dispatch:
     inputs:
