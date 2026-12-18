@@ -415,9 +415,16 @@ public final class PackageApp {
         return List.of();
     }
 
-    /** The folder jpackage puts the jars in: {@code Contents/app} in the .app on macOS, {@code app} elsewhere. */
+    /**
+     * The folder jpackage puts the jars in: {@code Contents/app} in the .app on macOS, {@code lib/app} on Linux, {@code app}
+     * on Windows (the smoke test reads the same folders).
+     */
     static Path appFolder(Path image) {
-        return OS.equals("macos") ? image.resolve("Contents").resolve("app") : image.resolve("app");
+        return switch (OS) {
+            case "macos" -> image.resolve("Contents").resolve("app");
+            case "windows" -> image.resolve("app");
+            default -> image.resolve("lib").resolve("app");
+        };
     }
 
     /**
