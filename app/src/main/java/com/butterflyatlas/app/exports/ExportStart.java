@@ -1,5 +1,6 @@
 package com.butterflyatlas.app.exports;
 
+import com.butterflyatlas.app.TypedPaths;
 import com.butterflyatlas.app.AtlasException;
 import com.butterflyatlas.app.ErrorCodes;
 import com.butterflyatlas.app.filters.Filter;
@@ -289,7 +290,7 @@ public final class ExportStart {
             return null;
         }
         try {
-            Path path = Path.of(rawPath.strip());
+            Path path = Path.of(TypedPaths.text(rawPath));
             return path.isAbsolute() ? path.normalize() : null;
         } catch (InvalidPathException e) {
             return null;

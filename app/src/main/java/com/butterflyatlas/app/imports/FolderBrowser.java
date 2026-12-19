@@ -1,5 +1,6 @@
 package com.butterflyatlas.app.imports;
 
+import com.butterflyatlas.app.TypedPaths;
 import com.butterflyatlas.app.library.Library;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -179,9 +180,9 @@ public final class FolderBrowser {
         if (rawPath == null || rawPath.isBlank()) {
             throw ImportErrors.badPath();
         }
-        String text = rawPath.strip();
+        String text = TypedPaths.text(rawPath);
         if (text.length() >= 2 && (text.startsWith("\"") && text.endsWith("\"") || text.startsWith("'") && text.endsWith("'"))) {
-            text = text.substring(1, text.length() - 1).strip(); // Windows "Copy as path"
+            text = TypedPaths.text(text.substring(1, text.length() - 1)); // Windows "Copy as path"
         }
         Path path;
         try {

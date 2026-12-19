@@ -1,5 +1,6 @@
 package com.butterflyatlas.app.backup;
 
+import com.butterflyatlas.app.TypedPaths;
 import com.butterflyatlas.app.AtlasException;
 import com.butterflyatlas.app.ErrorCodes;
 import com.butterflyatlas.app.exports.ExportCleanup;
@@ -334,7 +335,7 @@ public final class Backups implements AutoCloseable {
             return null;
         }
         try {
-            Path path = Path.of(rawPath.strip());
+            Path path = Path.of(TypedPaths.text(rawPath));
             return path.isAbsolute() ? path.normalize() : null;
         } catch (InvalidPathException e) {
             return null;

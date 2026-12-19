@@ -263,6 +263,18 @@ class FolderBrowserTest {
     }
 
     @Test
+    void aFolderWhoseNameEndsWithASpaceOpens() throws IOException {
+        assumeThat(System.getProperty("os.name")).as("Windows has no names ending in a space").doesNotStartWith("Windows");
+        Path spaced = Files.createDirectories(home.resolve("Pictures").resolve("Butterflies "));
+        Files.createDirectories(spaced.resolve("2024"));
+
+        FolderBrowser.Listing listing = browser.list(home.resolve("Pictures").toString());
+        assertThat(listing.folders()).extracting(FolderBrowser.Folder::path).contains(spaced.toString());
+        assertThat(browser.list(spaced.toString()).path()).isEqualTo(spaced.toString());
+        assertThat(browser.list(spaced.toString()).folders()).extracting(FolderBrowser.Folder::name).containsExactly("2024");
+    }
+
+    @Test
     void quotesAroundAPastedPathAreDropped() throws IOException {
         Path x = Files.createDirectories(home.resolve("Pictures").resolve("x"));
 

@@ -1,5 +1,6 @@
 package com.butterflyatlas.app.library;
 
+import com.butterflyatlas.app.TypedPaths;
 import com.butterflyatlas.app.AtlasException;
 import com.butterflyatlas.app.ErrorCodes;
 import com.butterflyatlas.app.config.AppConfig;
@@ -855,7 +856,7 @@ public final class SetupService {
         if (rawPath == null || rawPath.isBlank()) {
             throw AtlasException.invalid("Choose a folder for your library.");
         }
-        String text = rawPath.strip();
+        String text = TypedPaths.text(rawPath);
         Path path;
         try {
             if (text.equals("~")) {
