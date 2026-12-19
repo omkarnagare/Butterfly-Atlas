@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -104,6 +105,14 @@ class ExportStartTest {
 
     /** The samples' photos are a few KB: the margin is the 200 MB floor. */
     private static final String NO_SPACE = "There isn't enough space: 2 KB needed plus 200.0 MB to spare, 100.0 MB free.";
+
+    @Test
+    void aFolderWhoseNameEndsWithASpaceCanBeExportedTo() throws Exception {
+        assumeThat(System.getProperty("os.name")).as("Windows has no names ending in a space").doesNotStartWith("Windows");
+        Path spaced = Files.createDirectories(home.resolve("Out "));
+
+        assertThat(check("", "csv", spaced.toString()).problem()).isNull();
+    }
 
     @Test
     void theRefusalsComeInTheContractsOrder() throws Exception {

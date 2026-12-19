@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -105,6 +106,14 @@ class BackupsTest {
         assertThat(check.photos()).isEqualTo(3);
         assertThat(check.bytes()).isEqualTo(photoBytes + size);
         assertThat(check.neededBytes()).isEqualTo(photoBytes + 2 * size);
+    }
+
+    @Test
+    void aFolderWhoseNameEndsWithASpaceCanBeBackedUpTo() throws Exception {
+        assumeThat(System.getProperty("os.name")).as("Windows has no names ending in a space").doesNotStartWith("Windows");
+        Path spaced = Files.createDirectories(home.resolve("Backups "));
+
+        assertThat(backups.check("database", spaced.toString()).problem()).isNull();
     }
 
     @Test

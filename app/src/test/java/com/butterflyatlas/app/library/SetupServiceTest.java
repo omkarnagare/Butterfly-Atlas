@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assumptions.assumeThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SetupServiceTest {
@@ -230,6 +231,16 @@ class SetupServiceTest {
         assertThat(setup.inspect(file.toString(), true)).isEqualTo(check(file, null, SetupService.NOT_A_FOLDER));
         assertThat(setup.inspect("relative", true))
                 .isEqualTo(new SetupService.FolderCheck("relative", false, null, SetupService.RELATIVE, null));
+    }
+
+    @Test
+    void aFolderWhoseNameEndsWithASpaceCanHoldTheLibrary() throws Exception {
+        assumeThat(System.getProperty("os.name")).as("Windows has no names ending in a space").doesNotStartWith("Windows");
+        Path spaced = Files.createDirectories(home.resolve("Butterflies "));
+        SetupService setup = service(holder);
+
+        assertThat(setup.inspect(spaced.toString(), false))
+                .isEqualTo(check(spaced, spaced.resolve("Butterfly_Atlas"), SetupService.CREATE));
     }
 
     @Test

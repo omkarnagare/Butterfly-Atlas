@@ -598,6 +598,13 @@ a.lb-name:hover span, a.lb-name:focus-visible span { text-decoration: underline;
 .fb-list button:hover { background: var(--surface-2); }
 .fb-list .nm { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fb-list .ct { font: 500 12px var(--mono); color: var(--muted); white-space: nowrap; }
+/* While a folder opens: the list fades and the row says so, only after a moment so a quick folder doesn't flicker. */
+.fb-list button { transition: opacity .15s; }
+.fb-list.busy button:not(:has(.fb-opening)) { opacity: .5; transition-delay: .15s; }
+.fb-opening { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); animation: fade .2s .15s both; }
+.fb-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: fb-spin .8s linear infinite; }
+@keyframes fb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fb-spin { animation: none; } .fb-opening { animation: none; } }
 .fb-none { margin: 0; padding: 24px 8px; }
 .fb-path { display: grid; gap: 6px; }
 .fb-path label { font-size: 13px; font-weight: 650; }
