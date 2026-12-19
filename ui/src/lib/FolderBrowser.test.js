@@ -587,3 +587,34 @@ test('a change the server refuses when it is started says why beside the button,
   expect(screen.getByRole('button', { name: 'Move here' })).toBeTruthy();
   expect(screen.getByRole('dialog', { name: 'Choose where to move your library' })).toBeTruthy();
 });
+
+test('a folder that is slow to open says so on its row, and the list waits faded until it opens', async () => {
+  setUp();
+  let answer;
+  render(FolderBrowser, { onChoose: vi.fn(), onClose: vi.fn() });
+  const list = await screen.findByRole('list', { name: 'Folders in Pictures' });
+  listFolder.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+
+  await fireEvent.click(within(list).getByRole('button', { name: /^Butterflies 2024/ }));
+  const row = within(list).getByRole('button', { name: /^Butterflies 2024/ });
+  expect(row.textContent).toContain('Opening…');
+  expect(row.querySelector('.ct').textContent).not.toContain('12 folders');
+  expect(list.classList.contains('busy')).toBe(true);
+  expect(within(list).getByRole('button', { name: /^Empty/ }).textContent).not.toContain('Opening…');
+
+  answer(butterflies);
+  const inside = await screen.findByRole('list', { name: 'Folders in Butterflies 2024' });
+  expect(inside.classList.contains('busy')).toBe(false);
+  expect(inside.textContent).not.toContain('Opening…');
+});
+
+test('a folder that fails to open stops saying it is opening', async () => {
+  setUp();
+  render(FolderBrowser, { onChoose: vi.fn(), onClose: vi.fn() });
+  const list = await screen.findByRole('list', { name: 'Folders in Pictures' });
+
+  await fireEvent.click(within(list).getByRole('button', { name: /^Uncounted/ }));
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', "That folder can't be found.");
+  expect(list.textContent).not.toContain('Opening…');
+  expect(list.classList.contains('busy')).toBe(false);
+});

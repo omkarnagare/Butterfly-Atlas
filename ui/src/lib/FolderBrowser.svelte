@@ -3,7 +3,7 @@
   import { getFsRoots, inspectChange, inspectFolder, listFolder } from './api.js';
   import { isTopModal, modal } from './modal.js';
   import { photoCount } from './importView.js';
-  import { CHOOSE_MOVE_TITLE, CHOOSE_SWITCH_TITLE, CLOSE, STARTING, USE_THIS_FOLDER } from './messages.js';
+  import { CHOOSE_MOVE_TITLE, CHOOSE_SWITCH_TITLE, CLOSE, OPENING_FOLDER, STARTING, USE_THIS_FOLDER } from './messages.js';
   import { setupCanChoose, setupHere, setupLabel } from './setupView.js';
   import { changeCanChoose, changeHere, changeLabel } from './changeView.js';
 
@@ -45,6 +45,8 @@
   let check = $state(null);
   let pasted = $state('');
   let loading = $state(true);
+  // The folder being opened (a cloud folder can take a while): its row says so and the list waits faded.
+  let opening = $state(null);
   let busy = $state(false);
   let error = $state('');
   let active = $state(0); // the folder in the list that is in the Tab order
@@ -103,6 +105,7 @@
     const mineController = typeof AbortController === 'function' ? new AbortController() : null;
     controller = mineController;
     loading = true;
+    opening = path;
     error = '';
     try {
       const next = await listFolder(path, { signal: mineController?.signal });
@@ -121,7 +124,10 @@
       if (mine === seq && e?.name !== 'AbortError') error = e.message;
       return false;
     } finally {
-      if (mine === seq) loading = false;
+      if (mine === seq) {
+        loading = false;
+        opening = null;
+      }
     }
   }
 
@@ -231,13 +237,13 @@
           </nav>
           {#if listing.folders.length}
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-            <ul class="fb-list" bind:this={list} aria-label="Folders in {listing.name}" onkeydown={onListKey}>
+            <ul class="fb-list" class:busy={opening !== null} bind:this={list} aria-label="Folders in {listing.name}" onkeydown={onListKey}>
               {#each listing.folders as folder, k (folder.path)}
                 <li>
                   <button type="button" tabindex={k === active ? 0 : -1} onfocus={() => (active = k)} onclick={() => open(folder.path)}>
                     {@render icon('folder')}
                     <span class="nm" dir="auto" title={folder.name}>{folder.name}</span>
-                    <span class="ct">{counts(folder)}</span>
+                    {#if folder.path === opening}<span class="ct fb-opening"><span class="fb-spin" aria-hidden="true"></span>{OPENING_FOLDER}</span>{:else}<span class="ct">{counts(folder)}</span>{/if}
                   </button>
                 </li>
               {/each}

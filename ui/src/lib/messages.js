@@ -24,6 +24,8 @@ export const PAUSE = 'Pause';
 export const PAUSING = 'Pausing…';
 export const RESUME = 'Resume';
 export const STARTING = 'Starting…';
+/** A folder chooser's row while that folder opens (a cloud folder can take a while). */
+export const OPENING_FOLDER = 'Opening…';
 export const STOPPING = 'Stopping…';
 export const CHECKING_THE_FOLDER = 'Checking the folder…';
 
